@@ -3,8 +3,11 @@ import { DishInputModel, DishViewModel } from './menu.dto';
 
 @Entity({ name: 'Dishes' })
 export class DishEntity {
-  @PrimaryGeneratedColumn('increment')
-  id: number;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column()
+  prestoId: number;
 
   @Column('varchar', { length: 100 })
   name: string;
@@ -29,6 +32,7 @@ export class DishEntity {
 
   static createEntry(input: DishInputModel, link: string): DishEntity {
     const dish = new this();
+    dish.prestoId = input.externalId;
     dish.name = input.name;
     dish.description = input.description;
     dish.price = input.price;

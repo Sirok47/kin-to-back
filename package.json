@@ -1,6 +1,6 @@
 {
   "name": "kin-to-back",
-  "version": "0.0.1",
+  "version": "0.4.0",
   "description": "",
   "author": "",
   "private": true,
@@ -18,7 +18,7 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "migration:generate": "typeorm-ts-node-commonjs migration:generate -d typeorm.config.ts src/migrations/profiles",
+    "migration:generate": "typeorm-ts-node-commonjs migration:generate -d typeorm.config.ts src/migrations/orders",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d typeorm.config.ts",
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d typeorm.config.ts"
   },
@@ -28,6 +28,7 @@
     "@nestjs/jwt": "^11.0.2",
     "@nestjs/platform-express": "^11.0.1",
     "@nestjs/swagger": "^11.2.3",
+    "@nestjs/throttler": "^6.5.0",
     "@nestjs/typeorm": "^11.0.0",
     "@supabase/supabase-js": "^2.86.0",
     "bcrypt": "^6.0.0",

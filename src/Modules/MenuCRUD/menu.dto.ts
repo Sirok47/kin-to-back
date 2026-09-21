@@ -1,8 +1,16 @@
-import { IsBoolean, IsNumber, IsString } from 'class-validator';
+import { IsBoolean, IsNumber, IsString, IsUUID } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 
 export class DishInputModel {
+  @ApiProperty({
+    example: 45,
+    description:
+      'Id блюда из Presto, можно получить запросив список блюд из Presto',
+  })
+  @IsNumber()
+  externalId: number;
+
   @ApiProperty({
     example: 'Даджин-Куги с картофелем под сырным соусом',
     description: 'Название блюда',
@@ -19,7 +27,7 @@ export class DishInputModel {
 
   @ApiProperty({ example: 625, description: 'Цена блюда' })
   @IsNumber()
-  price: number;
+  price: number; //TODO: брать цену из presto
 
   @ApiProperty({
     example: 'data:image/jpeg;base64,...',
@@ -39,10 +47,11 @@ export class DishInputModel {
 
 export class DishViewModel {
   @ApiProperty({
-    example: '35',
-    description: 'ID для обозначения блюда между клиентом и сервером',
+    example: 'dfe0d850-aacb-4121-be15-138ba25969f0',
+    description:
+      'ID для обозначения блюда между клиентом и сервером в формате UUID v4',
   })
-  id: number;
+  id: string;
   @ApiProperty({
     example: 'Даджин-Куги с картофелем под сырным соусом',
     description: 'Название блюда',
@@ -78,9 +87,8 @@ export class MenuViewModel {
 }
 
 export class dishId {
-  @Type(() => Number)
-  @IsNumber()
-  id: number;
+  @IsUUID()
+  id: string;
 }
 
 export class activeStateInput {

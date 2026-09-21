@@ -5,7 +5,6 @@ import { MenuModule } from '../../src/Modules/MenuCRUD/menu.module';
 import { DishesRepository } from '../../src/Modules/MenuCRUD/dishes.repository';
 import { testDish } from './menu.helpers';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { config } from '../../src/Settings/config';
 import {
   IMAGE_STORAGE,
   ImageStorage,
@@ -13,19 +12,29 @@ import {
 import { StorageModule } from '../../src/Modules/Adapters/ImageStorage/storage.module';
 import { DishViewModel } from '../../src/Modules/MenuCRUD/menu.dto';
 import { TypeormConfig } from '../../typeorm.config';
+import { JWTModule } from '../../src/Modules/Adapters/JWT/jwt.module';
+import { DishEntity } from '../../src/Modules/MenuCRUD/dishes.entity';
+import { AdminsRepository } from '../../src/Modules/Auth/Admins/admin.repository';
+import { AuthModule } from '../../src/Modules/Auth/auth.module';
 
 describe('Menu CRUD', () => {
   let app: INestApplication;
   let repository: DishesRepository;
   let imageStorage: ImageStorage;
+  let adminRepo: AdminsRepository;
   let dishId: number;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
-        TypeOrmModule.forRoot(TypeormConfig),
+        TypeOrmModule.forRoot({
+          ...TypeormConfig,
+          entities: [DishEntity],
+        }),
+        AuthModule,
         StorageModule,
         MenuModule,
+        JWTModule,
       ],
     }).compile();
 
@@ -33,6 +42,7 @@ describe('Menu CRUD', () => {
     await app.init();
 
     repository = moduleRef.get(DishesRepository);
+    adminRepo = moduleRef.get(AdminsRepository);
     imageStorage = moduleRef.get(IMAGE_STORAGE);
     await repository.deleteAll();
     await imageStorage.deleteAll();
@@ -41,6 +51,7 @@ describe('Menu CRUD', () => {
   it(`/POST menu`, async () => {
     return request(app.getHttpServer())
       .post('/menu')
+      .auth('', { type: 'bearer' }) //TODO fix auth for tests
       .send(testDish)
       .expect(201)
       .then((response) => {

@@ -12,6 +12,11 @@ export const config = {
   refreshTokenLifeSpan: +(process.env.REF_TOKEN_LIFESPAN as string),
   COOKIE_PATH: '/',
 
+  //-----SABY-----
+  SABY_CONNECTION_ID: process.env.SABY_CONNECTION_ID as string,
+  SABY_APP_SECRET: process.env.SABY_APP_SECRET as string,
+  SABY_SECRET_KEY: process.env.SABY_SECRET_KEY as string,
+
   //-----Supabase-----
   //BucketPath: 'menu',
   SUPABASE_URL: process.env.SUPABASE_URL as string,

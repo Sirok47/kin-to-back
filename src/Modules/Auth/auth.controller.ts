@@ -24,6 +24,7 @@ import { IsUUID } from 'class-validator';
 import { type Request, type Response } from 'express';
 import { config } from '../../Settings/config';
 import { RefreshTokenGuard } from '../../Middlewares/Guards/refreshToken.guard';
+import { ThrottlerGuard } from '@nestjs/throttler';
 
 class codeBody {
   @ApiProperty({ type: String })
@@ -36,7 +37,6 @@ class tokenResponse {
   accessToken: string;
 }
 
-//TODO: 429
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
@@ -50,6 +50,7 @@ export class AuthController {
       'Регистрирует нового пользователя и высылает код подтверждения по СМС. (пока что код приходит в ответе на этот запрос)',
     type: codeBody,
   })
+  @UseGuards(ThrottlerGuard)
   @Post('/signup')
   @HttpCode(HttpStatus.CREATED)
   async signUp(@Body() user: UserInputModel): Promise<codeBody> {
@@ -67,6 +68,7 @@ export class AuthController {
     status: 404,
     description: 'Phone number not found',
   })
+  @UseGuards(ThrottlerGuard)
   @Post('/sendCode')
   @HttpCode(HttpStatus.OK)
   async sendCode(@Body() { phoneNumber }: UserInputModel): Promise<codeBody> {
@@ -90,7 +92,7 @@ export class AuthController {
     status: 401,
     description: 'Incorrect confirmation code',
   })
-  @Post('/code/:number')
+  @Post('/code/:number') //TODO
   @HttpCode(HttpStatus.OK)
   async acceptCode(
     @Param() { phoneNumber }: UserInputModel,
@@ -182,5 +184,10 @@ export class AuthController {
       throw new NotFoundException('Login not found');
     }
     return { accessToken: token };
+  }
+
+  @Post('admin/create')
+  async createAdmin(@Body() admin: AdminInputModel): Promise<any> {
+    await this.authService.createAdmin(admin);
   }
 }

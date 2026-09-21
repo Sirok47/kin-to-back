@@ -5,7 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { HashService } from '../Adapters/Crypto/bcrypt/bcrypt.adapter';
-import { UserInputModel } from './Users/users.dto';
+import { AdminInputModel, UserInputModel } from './Users/users.dto';
 import { UsersService } from './Users/users.service';
 import { UserEntity } from './Users/users.entity';
 import { UsersRepository } from './Users/users.repository';
@@ -17,6 +17,7 @@ import { JwtAdapter } from '../Adapters/JWT/jwt.adapter';
 import { AdminEntity } from './Admins/admin.entity';
 import { AdminsRepository } from './Admins/admin.repository';
 import { CRYPTO_SYMBOL } from '../Adapters/Crypto/crypto.interface';
+import { AdminsService } from './Admins/admin.service';
 
 @Injectable()
 export class AuthService {
@@ -25,15 +26,20 @@ export class AuthService {
     private readonly usersRepository: UsersRepository,
     private readonly adminsRepository: AdminsRepository,
     private readonly sessionsRepository: SessionsRepository,
+    private readonly adminsService: AdminsService,
     @Inject(CRYPTO_SYMBOL)
     private readonly crypto: HashService,
     private readonly jwt: JwtAdapter,
   ) {}
 
+  async createAdmin(input: AdminInputModel) {
+    await this.adminsService.createAdmin(input);
+  }
+
   async signUp(input: UserInputModel): Promise<string> {
     const user = await this.usersService.createUser(input);
 
-    const code = await this.sendCodeForLogIn(user.phoneNumber!);
+    const code = await this.sendCodeForLogIn(user.phoneNumber);
 
     return code!;
   }

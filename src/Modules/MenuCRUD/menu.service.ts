@@ -24,7 +24,7 @@ export class MenuService {
     return this.repository.save(DishEntity.createEntry(dish, link));
   }
 
-  async removeDishFromMenu(id: number): Promise<boolean> {
+  async removeDishFromMenu(id: string): Promise<boolean> {
     const dish: DishEntity | null = await this.repository.findById(id);
     if (!dish) {
       throw new NotFoundException('Dish does not exist');
@@ -33,7 +33,7 @@ export class MenuService {
     return this.repository.delete(id);
   }
 
-  async changeActiveState(id: number, status: boolean): Promise<boolean> {
+  async changeActiveState(id: string, status: boolean): Promise<boolean> {
     const dish: DishEntity | null = await this.repository.findById(id);
     if (!dish) {
       throw new NotFoundException('Dish does not exist');

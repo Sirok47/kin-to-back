@@ -13,11 +13,15 @@ export class DishesRepository {
     return this.repo.save(dish);
   }
 
-  async findById(id: number): Promise<DishEntity | null> {
+  async getAllDishes(): Promise<DishEntity[]> {
+    return this.repo.find();
+  }
+
+  async findById(id: string): Promise<DishEntity | null> {
     return this.repo.findOneBy({ id: id });
   }
 
-  async delete(id: number): Promise<boolean> {
+  async delete(id: string): Promise<boolean> {
     const result = await this.repo.delete(id);
     return !!result.affected;
   }

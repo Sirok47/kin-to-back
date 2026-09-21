@@ -23,6 +23,7 @@ import { DishesQueryRepo } from './dishes.queryRepo';
 import {
   ApiBearerAuth,
   ApiBody,
+  ApiParam,
   ApiQuery,
   ApiResponse,
   ApiTags,
@@ -70,7 +71,7 @@ export class MenuController {
   @ApiResponse({
     status: 201,
     description: 'Возвращает ID нового блюда',
-    type: Number,
+    type: String,
   })
   @ApiResponse({
     status: 400,
@@ -79,11 +80,12 @@ export class MenuController {
   @ApiBearerAuth()
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async createDish(@Body() dish: DishInputModel): Promise<{ id: number }> {
+  async createDish(@Body() dish: DishInputModel): Promise<{ id: string }> {
     const createdDish: DishEntity = await this.menuService.addDishToMenu(dish);
     return { id: createdDish.id };
   }
 
+  @ApiParam({ name: 'id', type: String, description: 'Id изменяемого блюда' })
   @ApiQuery({
     name: 'status',
     required: true,
@@ -112,6 +114,7 @@ export class MenuController {
     await this.menuService.changeActiveState(id, status);
   }
 
+  @ApiParam({ name: 'id', type: String, description: 'Id удаляемого блюда' })
   @ApiResponse({
     status: 204,
     description: 'Блюдо удалено',
