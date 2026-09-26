@@ -16,18 +16,17 @@ export class BannerService {
     private readonly repo: Repository<BannerEntity>,
   ) {}
 
-  async getAllBannerLinks(): Promise<string[]> {
-    const arr = await this.repo.findBy({});
-    return arr.map((entity: BannerEntity) => entity.imageLink);
+  async getAllBanners(): Promise<BannerEntity[]> {
+    return await this.repo.findBy({});
   }
 
-  async addBanner(banner: string): Promise<BannerEntity> {
+  async addBanner(name: string, banner: string): Promise<BannerEntity> {
     const base64 = banner.split(',')[1];
     const buffer = Buffer.from(base64, 'base64');
     const fileName = `${Date.now()}.png`;
 
     const link: string = await this.imageStorage.upload(fileName, buffer);
-    return this.repo.save(BannerEntity.createEntity(link));
+    return this.repo.save(BannerEntity.createEntity(name, link));
   }
 
   async removeBanner(id: number): Promise<boolean> {

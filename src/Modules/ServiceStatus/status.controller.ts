@@ -5,7 +5,6 @@ import { ServiceStatusDTO, ServiceStatusViewModel } from './status.dto';
 import { AdminAuthGuard } from '../../Middlewares/Guards/admin.guard';
 
 @ApiTags('Service availability')
-@UseGuards(AdminAuthGuard)
 @Controller('/status')
 export class ServiceStatusController {
   constructor(private readonly service: StatusService) {}

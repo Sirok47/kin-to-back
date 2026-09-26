@@ -31,7 +31,6 @@ import {
 import { AdminAuthGuard } from '../../Middlewares/Guards/admin.guard';
 
 @ApiTags('Menu')
-@UseGuards(AdminAuthGuard)
 @Controller('menu')
 export class MenuController {
   constructor(
@@ -44,7 +43,6 @@ export class MenuController {
     description: 'Возвращает объект с вложенным списком только активных блюд',
     type: MenuViewModel,
   })
-  @UseGuards()
   @Get()
   @HttpCode(HttpStatus.OK)
   async getMenu(): Promise<MenuViewModel> {
@@ -61,6 +59,7 @@ export class MenuController {
     description: 'Not admin',
   })
   @ApiBearerAuth()
+  @UseGuards(AdminAuthGuard)
   @Get('all')
   @HttpCode(HttpStatus.OK)
   async getFullMenu(): Promise<MenuViewModel> {
@@ -78,6 +77,7 @@ export class MenuController {
     description: 'Invalid input',
   })
   @ApiBearerAuth()
+  @UseGuards(AdminAuthGuard)
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async createDish(@Body() dish: DishInputModel): Promise<{ id: string }> {
@@ -105,6 +105,7 @@ export class MenuController {
     description: 'Dish does not exist',
   })
   @ApiBearerAuth()
+  @UseGuards(AdminAuthGuard)
   @Patch(':id/status')
   @HttpCode(HttpStatus.NO_CONTENT)
   async setStatus(
@@ -124,6 +125,7 @@ export class MenuController {
     description: 'Dish does not exist',
   })
   @ApiBearerAuth()
+  @UseGuards(AdminAuthGuard)
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async delete(@Param() { id }: dishId): Promise<void> {

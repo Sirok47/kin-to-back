@@ -17,6 +17,7 @@ async function bootstrap() {
     .setTitle('Kin-to Backend API')
     .setDescription('sf')
     .setVersion('0.4')
+    .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, swagConfig);
   SwaggerModule.setup('docs', app, document, {
