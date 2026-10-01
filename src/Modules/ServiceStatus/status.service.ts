@@ -12,16 +12,29 @@ export class StatusService {
   ) {}
 
   async getStatus(): Promise<ServiceStatusEntity> {
-    const res = await this.repo.findOne({ order: { id: 'ASC' } });
-    if (!res) {
+    const res = await this.repo.find({
+      order: { id: 'DESC' },
+      take: 1,
+      select: {
+        approxReadyTime: true,
+        approxDeliveryTime: true,
+        isActive: true,
+      },
+    });
+    if (!res.length) {
       throw new InternalServerErrorException('No repository found.');
     }
-    return res;
+    return res[0];
   }
 
   async updateStatus(upd: ServiceStatusDTO): Promise<void> {
-    const status = await this.getStatus();
-    Object.assign(status, upd);
-    await this.repo.save(status);
+    const status = await this.repo.find({
+      order: { id: 'DESC' },
+      take: 1,
+    });
+    if (!status.length) {
+      throw new InternalServerErrorException('No repository found.');
+    }
+    await this.repo.update({ id: status[0].id }, upd);
   }
 }

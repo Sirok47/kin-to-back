@@ -24,8 +24,8 @@ export class ServiceStatusDTO {
   isActive?: boolean;
 
   @ApiProperty({
-    example: 3600,
-    description: 'Примерное время самовывоза, в секундах(?)',
+    example: 90,
+    description: 'Примерное время самовывоза, в минутах(?)',
   })
   @ApiPropertyOptional()
   @IsOptional()
@@ -34,8 +34,8 @@ export class ServiceStatusDTO {
   approxReadyTime?: number;
 
   @ApiProperty({
-    example: 7200,
-    description: 'Примерное время доставки, в секундах(?)',
+    example: 120,
+    description: 'Примерное время доставки, в минутах(?)',
   })
   @ApiPropertyOptional()
   @IsOptional()

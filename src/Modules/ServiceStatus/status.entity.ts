@@ -9,11 +9,11 @@ export class ServiceStatusEntity {
   @Column({ type: 'boolean' })
   isActive: boolean;
 
-  @Column({ type: 'time' })
+  @Column({ type: 'integer' })
   //TODO better name
   approxReadyTime: number;
 
-  @Column({ type: 'time' })
+  @Column({ type: 'integer' })
   approxDeliveryTime: number;
 
   mapToViewModel(): ServiceStatusViewModel {
