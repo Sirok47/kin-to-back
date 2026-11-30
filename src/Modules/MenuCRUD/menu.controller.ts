@@ -9,7 +9,9 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { MenuService } from './menu.service';
 import { DishEntity } from './dishes.entity';
@@ -23,12 +25,15 @@ import { DishesQueryRepo } from './dishes.queryRepo';
 import {
   ApiBearerAuth,
   ApiBody,
+  ApiConsumes,
   ApiParam,
   ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { AdminAuthGuard } from '../../Middlewares/Guards/admin.guard';
+import { uploadPhotoPipe } from '../../Middlewares/Pipes/uploadPhoto.pipe';
+import { FileInterceptor } from '@nestjs/platform-express';
 
 @ApiTags('Menu')
 @Controller('menu')
@@ -66,6 +71,7 @@ export class MenuController {
     return this.dishesQueryRepo.buildMenu(true);
   }
 
+  @ApiConsumes('multipart/form-data')
   @ApiBody({ type: DishInputModel })
   @ApiResponse({
     status: 201,
@@ -78,10 +84,18 @@ export class MenuController {
   })
   @ApiBearerAuth()
   @UseGuards(AdminAuthGuard)
+  @UseInterceptors(FileInterceptor('file'))
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async createDish(@Body() dish: DishInputModel): Promise<{ id: string }> {
-    const createdDish: DishEntity = await this.menuService.addDishToMenu(dish);
+  async createDish(
+    @Body() dish: DishInputModel,
+    @UploadedFile(uploadPhotoPipe)
+    image: Express.Multer.File,
+  ): Promise<{ id: string }> {
+    const createdDish: DishEntity = await this.menuService.addDishToMenu(
+      dish,
+      image,
+    );
     return { id: createdDish.id };
   }
 

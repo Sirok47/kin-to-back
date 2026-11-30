@@ -15,12 +15,13 @@ export class MenuService {
     private readonly repository: DishesRepository,
   ) {}
 
-  async addDishToMenu(dish: DishInputModel): Promise<DishEntity> {
-    const base64 = dish.image.split(',')[1];
-    const buffer = Buffer.from(base64, 'base64');
-    const fileName = `${Date.now()}.png`;
+  async addDishToMenu(
+    dish: DishInputModel,
+    image: Express.Multer.File,
+  ): Promise<DishEntity> {
+    const fileName = `${image.originalname}-${Date.now()}.png`;
 
-    const link: string = await this.imageStorage.upload(fileName, buffer);
+    const link: string = await this.imageStorage.upload(fileName, image.buffer);
     return this.repository.save(DishEntity.createEntry(dish, link));
   }
 

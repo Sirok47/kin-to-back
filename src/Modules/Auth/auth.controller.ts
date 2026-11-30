@@ -45,7 +45,7 @@ export class AuthController {
   @ApiBody({ type: UserInputModel })
   @ApiResponse({
     status: 201,
-    //TODO: Перейти на СМС
+    //TODO: Перейти на СМС - делаем
     description:
       'Регистрирует нового пользователя и высылает код подтверждения по СМС. (пока что код приходит в ответе на этот запрос)',
     type: codeBody,

@@ -10,12 +10,12 @@ export class BannerInputModel {
   @IsString()
   name: string;
 
-  @ApiProperty({
-    example: 'data:image/jpeg;base64,...',
-    description: 'Картинка баннера в base64!',
-  })
-  @IsString()
-  banner: string;
+  // @ApiProperty({
+  //   example: 'data:image/jpeg;base64,...',
+  //   description: 'Картинка баннера в base64!',
+  // })
+  // @IsString()
+  // banner: string;
 }
 
 export class BannerViewModel {

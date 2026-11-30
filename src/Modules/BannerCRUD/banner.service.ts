@@ -20,12 +20,16 @@ export class BannerService {
     return await this.repo.findBy({});
   }
 
-  async addBanner(name: string, banner: string): Promise<BannerEntity> {
-    const base64 = banner.split(',')[1];
-    const buffer = Buffer.from(base64, 'base64');
-    const fileName = `${Date.now()}.png`;
+  async addBanner(
+    name: string,
+    banner: Express.Multer.File,
+  ): Promise<BannerEntity> {
+    const fileName = `${banner.originalname}-${Date.now()}.png`;
 
-    const link: string = await this.imageStorage.upload(fileName, buffer);
+    const link: string = await this.imageStorage.upload(
+      fileName,
+      banner.buffer,
+    );
     return this.repo.save(BannerEntity.createEntity(name, link));
   }
 

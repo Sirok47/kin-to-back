@@ -1,6 +1,6 @@
 import { IsBoolean, IsNumber, IsString, IsUUID } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 
 export class DishInputModel {
   @ApiProperty({
@@ -8,6 +8,7 @@ export class DishInputModel {
     description:
       'Id блюда из Presto, можно получить запросив список блюд из Presto',
   })
+  @Type(() => Number)
   @IsNumber()
   externalId: number;
 
@@ -26,21 +27,23 @@ export class DishInputModel {
   description: string;
 
   @ApiProperty({ example: 625, description: 'Цена блюда' })
+  @Type(() => Number)
   @IsNumber()
-  price: number; //TODO: брать цену из presto
+  price: number; //TODO: брать цену из presto - да
 
-  @ApiProperty({
-    example: 'data:image/jpeg;base64,...',
-    description: 'Изображение блюда в base64!',
-  })
-  @IsString()
-  image: string;
+  // @ApiProperty({
+  //   example: 'data:image/jpeg;base64,...',
+  //   description: 'Изображение блюда в base64!',
+  // })
+  // @IsString()
+  // image: string;
 
   @ApiProperty({ example: 'hotDishes', description: 'Категория блюда' })
   @IsString()
   category: string; //enum?
 
   @ApiProperty({ example: true, description: 'Указывает острое ли блюдо' })
+  @Transform(({ value }) => value === 'true')
   @IsBoolean()
   isSpicy: boolean;
 }

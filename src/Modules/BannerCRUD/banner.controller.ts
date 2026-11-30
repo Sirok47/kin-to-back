@@ -1,4 +1,10 @@
-import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -8,7 +14,9 @@ import {
   HttpStatus,
   Param,
   Post,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { AdminAuthGuard } from '../../Middlewares/Guards/admin.guard';
 import {
@@ -19,6 +27,8 @@ import {
 } from './banner.dto';
 import { BannerService } from './banner.service';
 import { BannerEntity } from './banner.entity';
+import { uploadPhotoPipe } from '../../Middlewares/Pipes/uploadPhoto.pipe';
+import { FileInterceptor } from '@nestjs/platform-express';
 
 @ApiTags('Banners')
 @Controller('banner')
@@ -36,7 +46,7 @@ export class BannerController {
     const banners: BannerEntity[] = await this.bannerService.getAllBanners();
     return { items: banners.map((banner) => banner.mapToViewModel()) };
   }
-
+  @ApiConsumes('multipart/form-data')
   @ApiBody({ type: BannerInputModel })
   @ApiResponse({
     status: 201,
@@ -49,10 +59,13 @@ export class BannerController {
   })
   @ApiBearerAuth()
   @UseGuards(AdminAuthGuard)
+  @UseInterceptors(FileInterceptor('file'))
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async createBanner(
-    @Body() { name, banner }: BannerInputModel,
+    @Body() { name }: BannerInputModel,
+    @UploadedFile(uploadPhotoPipe)
+    banner: Express.Multer.File,
   ): Promise<BannerId> {
     const createdBanner: BannerEntity = await this.bannerService.addBanner(
       name,
