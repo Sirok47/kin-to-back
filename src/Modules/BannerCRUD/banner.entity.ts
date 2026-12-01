@@ -1,5 +1,6 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import { BannerViewModel } from './banner.dto';
+import type { ImageStorage } from '../Adapters/ImageStorage/image-storage.interface';
 
 @Entity({ name: 'Banners' })
 export class BannerEntity {
@@ -21,11 +22,11 @@ export class BannerEntity {
     return banner;
   }
 
-  mapToViewModel(): BannerViewModel {
+  mapToViewModel(imageStorage: ImageStorage): BannerViewModel {
     return {
       id: this.id,
       name: this.name,
-      bannerLink: this.imageLink,
+      bannerLink: imageStorage.getLink(this.imageLink),
     };
   }
 }

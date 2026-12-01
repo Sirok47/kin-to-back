@@ -12,6 +12,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Inject,
   Param,
   Post,
   UploadedFile,
@@ -29,11 +30,19 @@ import { BannerService } from './banner.service';
 import { BannerEntity } from './banner.entity';
 import { uploadPhotoPipe } from '../../Middlewares/Pipes/uploadPhoto.pipe';
 import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  IMAGE_STORAGE,
+  type ImageStorage,
+} from '../Adapters/ImageStorage/image-storage.interface';
 
 @ApiTags('Banners')
 @Controller('banner')
 export class BannerController {
-  constructor(private readonly bannerService: BannerService) {}
+  constructor(
+    private readonly bannerService: BannerService,
+    @Inject(IMAGE_STORAGE)
+    private readonly imageStorage: ImageStorage,
+  ) {}
 
   @ApiResponse({
     status: 200,
@@ -44,7 +53,9 @@ export class BannerController {
   @HttpCode(HttpStatus.OK)
   async getAll(): Promise<BannerResponse> {
     const banners: BannerEntity[] = await this.bannerService.getAllBanners();
-    return { items: banners.map((banner) => banner.mapToViewModel()) };
+    return {
+      items: banners.map((banner) => banner.mapToViewModel(this.imageStorage)),
+    };
   }
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: BannerInputModel })
