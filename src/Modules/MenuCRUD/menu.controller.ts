@@ -17,6 +17,7 @@ import { MenuService } from './menu.service';
 import { DishEntity } from './dishes.entity';
 import {
   activeStateInput,
+  AdminMenuViewModel,
   dishId,
   DishInputModel,
   MenuViewModel,
@@ -51,7 +52,7 @@ export class MenuController {
   @Get()
   @HttpCode(HttpStatus.OK)
   async getMenu(): Promise<MenuViewModel> {
-    return this.dishesQueryRepo.buildMenu(false);
+    return this.dishesQueryRepo.buildMenu();
   }
 
   @ApiResponse({
@@ -67,8 +68,8 @@ export class MenuController {
   @UseGuards(AdminAuthGuard)
   @Get('all')
   @HttpCode(HttpStatus.OK)
-  async getFullMenu(): Promise<MenuViewModel> {
-    return this.dishesQueryRepo.buildMenu(true);
+  async getFullMenu(): Promise<AdminMenuViewModel> {
+    return this.dishesQueryRepo.buildAdminMenu();
   }
 
   @ApiConsumes('multipart/form-data')

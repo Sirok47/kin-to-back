@@ -8,14 +8,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { OrderEntity } from './entities/order.entity';
 import { OrderQueryRepo } from './order.queryRepo';
 import { OrderedDishEntity } from './entities/order.dish.entity';
-import { PaymentEntity } from './entities/order.payment.entity';
 
 @Module({
   controllers: [OrderController],
   imports: [
     PrestoModule,
     MenuModule,
-    TypeOrmModule.forFeature([OrderEntity, OrderedDishEntity, PaymentEntity]),
+    TypeOrmModule.forFeature([OrderEntity, OrderedDishEntity]),
   ],
   providers: [OrderService, OrderRepository, OrderQueryRepo],
   exports: [],

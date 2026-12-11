@@ -12,6 +12,15 @@ export const config = {
   refreshTokenLifeSpan: +(process.env.REF_TOKEN_LIFESPAN as string),
   COOKIE_PATH: '/',
 
+  //-----Admin (env fallback)-----
+  ADMIN_LOGIN: process.env.ADMIN_LOGIN as string,
+  ADMIN_PASSWORD_HASH: process.env.ADMIN_PASSWORD_HASH as string,
+
+  //-----SMS-----
+  SMS_CODE_TTL_MIN: +(process.env.SMS_CODE_TTL_MIN ?? 5),
+  SMS_CODE_MAX_ATTEMPTS: +(process.env.SMS_CODE_MAX_ATTEMPTS ?? 5),
+  SMS_RESEND_COOLDOWN_SEC: +(process.env.SMS_RESEND_COOLDOWN_SEC ?? 60),
+
   //-----SABY-----
   SABY_CONNECTION_ID: process.env.SABY_CONNECTION_ID as string,
   SABY_APP_SECRET: process.env.SABY_APP_SECRET as string,

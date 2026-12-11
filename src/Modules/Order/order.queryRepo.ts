@@ -13,14 +13,15 @@ export class OrderQueryRepo {
   async getOfUser(userId: string): Promise<OrderEntity[]> {
     return this.repo.find({
       where: { userId },
-      relations: { nomenclature: { dish: true }, payment: true },
+      relations: { nomenclature: { dish: true } },
+      order: { createdAt: 'DESC' },
     });
   }
 
   async getOne(orderId: string): Promise<OrderEntity | null> {
     return this.repo.findOne({
       where: { id: orderId },
-      relations: { nomenclature: { dish: true }, payment: true },
+      relations: { nomenclature: { dish: true } },
     });
   }
 }

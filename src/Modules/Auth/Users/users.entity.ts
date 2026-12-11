@@ -11,6 +11,7 @@ import { UserInputModel } from './users.dto';
 import { SessionEntity } from '../session.entity';
 import { ConfirmationDataEntity } from './sms-confirmation.entity';
 import { OrderEntity } from '../../Order/entities/order.entity';
+import { AddressEntity } from './ProfileInfo/address.entity';
 
 @Entity({ name: 'Users' })
 export class UserEntity {
@@ -42,6 +43,9 @@ export class UserEntity {
 
   @OneToMany(() => OrderEntity, (order) => order.user)
   orders: OrderEntity[];
+
+  @OneToMany(() => AddressEntity, (address) => address.user)
+  addresses: AddressEntity[];
 
   static createEntity(inputUser: UserInputModel): UserEntity {
     const entity = new UserEntity();

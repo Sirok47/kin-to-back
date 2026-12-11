@@ -11,7 +11,6 @@ import {
   HttpCode,
   HttpStatus,
   NotFoundException,
-  Param,
   Post,
   Req,
   Res,
@@ -19,16 +18,18 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { AdminInputModel, UserInputModel } from './Users/users.dto';
-import { IsUUID } from 'class-validator';
+import {
+  AdminInputModel,
+  ConfirmCodeInputModel,
+  UserInputModel,
+} from './Users/users.dto';
 import { type Request, type Response } from 'express';
 import { config } from '../../Settings/config';
 import { RefreshTokenGuard } from '../../Middlewares/Guards/refreshToken.guard';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 
 class codeBody {
   @ApiProperty({ type: String })
-  @IsUUID('4')
   code: string;
 }
 
@@ -51,6 +52,7 @@ export class AuthController {
     type: codeBody,
   })
   @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { ttl: 60_000, limit: 3 } })
   @Post('/signup')
   @HttpCode(HttpStatus.CREATED)
   async signUp(@Body() user: UserInputModel): Promise<codeBody> {
@@ -69,6 +71,7 @@ export class AuthController {
     description: 'Phone number not found',
   })
   @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { ttl: 60_000, limit: 3 } })
   @Post('/sendCode')
   @HttpCode(HttpStatus.OK)
   async sendCode(@Body() { phoneNumber }: UserInputModel): Promise<codeBody> {
@@ -79,6 +82,7 @@ export class AuthController {
     return { code: code };
   }
 
+  @ApiBody({ type: ConfirmCodeInputModel })
   @ApiResponse({
     status: 200,
     description: 'Возвращает Access Token если код верный',
@@ -92,11 +96,12 @@ export class AuthController {
     status: 401,
     description: 'Incorrect confirmation code',
   })
-  @Post('/code/:number') //TODO
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @Post('/code')
   @HttpCode(HttpStatus.OK)
   async acceptCode(
-    @Param() { phoneNumber }: UserInputModel,
-    @Body() { code }: codeBody,
+    @Body() { phoneNumber, code }: ConfirmCodeInputModel,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<tokenResponse> {

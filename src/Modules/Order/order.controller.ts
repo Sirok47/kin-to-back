@@ -17,6 +17,7 @@ import { OrderQueryRepo } from './order.queryRepo';
 import { OrderEntity } from './entities/order.entity';
 import { PrestoDishViewModel } from './dto/presto-menu-view.dto';
 import { ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { OrderStatusResponseDto } from '../Adapters/SabyPresto/dto/get-order-response.dto';
 
 @Controller('order')
 export class OrderController {
@@ -82,7 +83,17 @@ export class OrderController {
   async makeOrder(
     @Param('userId') userId: string,
     @Body() orderInput: OrderInputModel,
-  ): Promise<any> {
-    return this.orderService.createOrder(orderInput, userId);
+  ): Promise<OrderViewModel> {
+    return (
+      await this.orderService.createOrder(orderInput, userId)
+    ).mapToViewModel();
+  }
+
+  @Get('status')
+  @UseGuards(UserAuthGuard)
+  async getCurrentOrderStatus(
+    @Param('userId') userId: string,
+  ): Promise<OrderStatusResponseDto> {
+    return this.orderService.getStatus(userId);
   }
 }

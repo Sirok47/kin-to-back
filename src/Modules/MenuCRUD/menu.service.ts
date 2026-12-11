@@ -30,7 +30,7 @@ export class MenuService {
     if (!dish) {
       throw new NotFoundException('Dish does not exist');
     }
-    await this.imageStorage.delete(dish.imageLink);
+    await this.imageStorage.delete(dish.imagePath);
     return this.repository.delete(id);
   }
 

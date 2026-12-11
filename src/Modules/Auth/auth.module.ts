@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserEntity } from './Users/users.entity';
 import { ProfileEntity } from './Users/ProfileInfo/profiles.entity';
+import { AddressEntity } from './Users/ProfileInfo/address.entity';
 import { UsersRepository } from './Users/users.repository';
 import { HashModule } from '../Adapters/Crypto/crypto.module';
 import { SessionEntity } from './session.entity';
@@ -23,6 +24,7 @@ import { UserInfoService } from './Users/ProfileInfo/profiles.service';
       UserEntity,
       AdminEntity,
       ProfileEntity,
+      AddressEntity,
       ConfirmationDataEntity,
       SessionEntity,
     ]),

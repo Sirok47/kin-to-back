@@ -17,7 +17,7 @@ export class BannerService {
   ) {}
 
   async getAllBanners(): Promise<BannerEntity[]> {
-    return await this.repo.findBy({});
+    return await this.repo.find({ order: { createdAt: 'DESC' } });
   }
 
   async addBanner(

@@ -1,4 +1,6 @@
 import {
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   NotFoundException,
@@ -18,6 +20,7 @@ import { AdminEntity } from './Admins/admin.entity';
 import { AdminsRepository } from './Admins/admin.repository';
 import { CRYPTO_SYMBOL } from '../Adapters/Crypto/crypto.interface';
 import { AdminsService } from './Admins/admin.service';
+import { config } from '../../Settings/config';
 
 @Injectable()
 export class AuthService {
@@ -72,20 +75,37 @@ export class AuthService {
     if (!user) {
       throw new NotFoundException('Phone number not found');
     }
-    if (
-      !(await this.crypto.compareHash(
-        code,
-        user.confirmationData.confirmationCode,
-      ))
-    ) {
+
+    const confirmationData = user.confirmationData;
+    if (confirmationData.isExpired()) {
+      throw new UnauthorizedException('Incorrect confirmation code');
+    }
+    if (!confirmationData.hasAttemptsLeft(config.SMS_CODE_MAX_ATTEMPTS)) {
+      throw new HttpException('Too many attempts', HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    const isCodeValid = await this.crypto.compareHash(
+      code,
+      confirmationData.confirmationCode,
+    );
+    if (!isCodeValid) {
+      confirmationData.registerFailedAttempt();
+      if (!confirmationData.hasAttemptsLeft(config.SMS_CODE_MAX_ATTEMPTS)) {
+        confirmationData.invalidateCode();
+      }
+      await this.usersRepository.save(user);
+      if (!confirmationData.hasAttemptsLeft(config.SMS_CODE_MAX_ATTEMPTS)) {
+        throw new HttpException(
+          'Too many attempts',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
       throw new UnauthorizedException('Incorrect confirmation code');
     }
 
-    let prom: Promise<UserEntity> | null = null;
-    if (!user.confirmationData.isConfirmed) {
-      user.confirmationData.isConfirmed = true;
-      prom = this.usersRepository.save(user);
-    }
+    confirmationData.consumeCode();
+    await this.usersRepository.save(user);
+
     const deviceId = uuidV4().toString();
     const { session, accessToken, refreshToken } = await this.createNewSession(
       user.id,
@@ -94,9 +114,6 @@ export class AuthService {
     );
     if (!(await this.sessionsRepository.save(session))) {
       return null;
-    }
-    if (prom) {
-      await prom;
     }
     return {
       accessToken: accessToken,
@@ -107,14 +124,21 @@ export class AuthService {
   async adminLogIn(login: string, password: string): Promise<string | null> {
     const admin: AdminEntity | null =
       await this.adminsRepository.findByLogin(login);
-    if (!admin) {
-      throw new NotFoundException('Login not found');
-    }
-    if (!(await this.crypto.compareHash(password, admin.password))) {
-      throw new UnauthorizedException('Incorrect password');
+    if (admin) {
+      if (!(await this.crypto.compareHash(password, admin.password))) {
+        throw new UnauthorizedException('Incorrect password');
+      }
+      return this.jwt.signAccessToken(admin.id, true /* diff lifespan */);
     }
 
-    return this.jwt.signAccessToken(admin.id, true /* diff lifespan */);
+    if (login === config.ADMIN_LOGIN && config.ADMIN_PASSWORD_HASH) {
+      if (!(await this.crypto.compareHash(password, config.ADMIN_PASSWORD_HASH))) {
+        throw new UnauthorizedException('Incorrect password');
+      }
+      return this.jwt.signAccessToken(config.ADMIN_LOGIN, true /* diff lifespan */);
+    }
+
+    throw new NotFoundException('Login not found');
   }
 
   async RefreshToken(

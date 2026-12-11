@@ -55,27 +55,27 @@ export class OrderService {
     if (!order) {
       throw new NotFoundException('Order not found');
     }
-    //if (order.payment)
-    if (order.state !== 'created') {
+    if (order.status !== 'new') {
       throw new BadRequestException('Order already accepted');
     }
 
     order.accurateAddress = address;
-    order.externalId = await this.prestoService.createOrder(order);
-    order.state = 'in progress';
+    order.prestoOrderId = await this.prestoService.createOrder(order);
+    order.prestoSentAt = new Date();
+    order.status = 'accepted';
     await this.orderRepository.save(order);
   }
 
-  async getStatus(orderId: string): Promise<OrderStatusResponseDto> {
-    const order = await this.orderRepository.getById(orderId);
+  async getStatus(userId: string): Promise<OrderStatusResponseDto> {
+    const order = await this.orderRepository.getActiveOfUser(userId);
 
     if (!order) {
       throw new NotFoundException('Order not found');
     }
-    if (!order.externalId) {
+    if (!order.prestoOrderId) {
       throw new BadRequestException('Order not in Presto yet');
     }
 
-    return await this.prestoService.orderInfo(order.externalId);
+    return await this.prestoService.orderStatus([order.prestoOrderId]);
   }
 }

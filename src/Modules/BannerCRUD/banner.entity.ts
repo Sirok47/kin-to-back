@@ -1,4 +1,9 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { BannerViewModel } from './banner.dto';
 import type { ImageStorage } from '../Adapters/ImageStorage/image-storage.interface';
 
@@ -12,6 +17,9 @@ export class BannerEntity {
 
   @Column('varchar', { length: 500 })
   imageLink: string;
+
+  @CreateDateColumn()
+  createdAt: Date;
 
   static createEntity(name: string, link: string): BannerEntity {
     const banner = new this();

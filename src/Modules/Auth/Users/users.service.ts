@@ -1,10 +1,17 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+} from '@nestjs/common';
 import { UsersRepository } from './users.repository';
 import { UserEntity } from './users.entity';
 import { UserInputModel } from './users.dto';
 import { HashService } from '../../Adapters/Crypto/bcrypt/bcrypt.adapter';
 import { randomInt } from 'crypto';
 import { CRYPTO_SYMBOL } from '../../Adapters/Crypto/crypto.interface';
+import { config } from '../../../Settings/config';
 
 @Injectable()
 export class UsersService {
@@ -28,8 +35,20 @@ export class UsersService {
   }
 
   async genNewCode(user: UserEntity): Promise<string> {
-    const code = randomInt(1000, 9999).toString();
-    user.confirmationData.newCode(await this.crypto.toHash(code));
+    const now = new Date();
+    if (!user.confirmationData.canResend(now, config.SMS_RESEND_COOLDOWN_SEC)) {
+      throw new HttpException(
+        'Too many requests',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const code = randomInt(1000, 10000).toString();
+    user.confirmationData.newCode(
+      await this.crypto.toHash(code),
+      config.SMS_CODE_TTL_MIN,
+      now,
+    );
     return code;
   }
 }

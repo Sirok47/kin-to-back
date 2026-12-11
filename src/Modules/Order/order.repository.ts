@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { OrderEntity } from './entities/order.entity';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 @Injectable()
 export class OrderRepository {
@@ -18,8 +18,17 @@ export class OrderRepository {
     return this.repo.findOne({
       where: { id },
       relations: {
-        payment: true,
-        nomenclature: true,
+        nomenclature: { dish: true },
+        user: true,
+      },
+    });
+  }
+
+  async getActiveOfUser(userId: string): Promise<OrderEntity | null> {
+    return this.repo.findOne({
+      where: { userId, status: In(['new', 'accepted', 'cooking', 'sent']) },
+      relations: {
+        nomenclature: { dish: true },
         user: true,
       },
     });

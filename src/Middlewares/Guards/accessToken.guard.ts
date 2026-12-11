@@ -12,11 +12,16 @@ import { accessTokenPayload } from '../../Modules/Adapters/JWT/tokens.dto';
 @Injectable()
 export class UserAuthGuard implements CanActivate {
   constructor(private jwt: JwtService) {}
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
     const token = extractAccessToken(request);
 
-    const payload: accessTokenPayload = this.jwt.decode(token);
+    let payload: accessTokenPayload;
+    try {
+      payload = await this.jwt.verifyAsync<accessTokenPayload>(token);
+    } catch {
+      throw new UnauthorizedException();
+    }
     if (!payload.userId) {
       throw new UnauthorizedException();
     }

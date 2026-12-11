@@ -2,11 +2,13 @@ import {
   Column,
   Entity,
   JoinColumn,
+  ManyToOne,
   OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { UserEntity } from '../users.entity';
 import { ProfileViewModel } from './profiles.dto';
+import { AddressEntity } from './address.entity';
 
 @Entity({ name: 'Profiles' })
 export class ProfileEntity {
@@ -21,6 +23,20 @@ export class ProfileEntity {
 
   @Column('varchar', { nullable: true, length: 200 })
   address: string | null;
+
+  @ManyToOne(() => AddressEntity, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'defaultAddressId' })
+  defaultAddress: AddressEntity | null;
+
+  @Column('uuid', { nullable: true })
+  defaultAddressId: string | null;
+
+  @ManyToOne(() => AddressEntity, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'lastUsedAddressId' })
+  lastUsedAddress: AddressEntity | null;
+
+  @Column('uuid', { nullable: true })
+  lastUsedAddressId: string | null;
 
   @OneToOne(() => UserEntity, (user) => user.userProfile!, {
     onDelete: 'CASCADE',

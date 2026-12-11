@@ -133,13 +133,15 @@ export class PrestoAdapter {
     return response.id;
   }
 
-  async orderInfo(externalId: string): Promise<OrderStatusResponseDto> {
-    const url = new URL(`https://api.sbis.ru/retail/order/${externalId}`);
+  async orderStatus(externalIds: string[]): Promise<OrderStatusResponseDto> {
+    const url = new URL(`https://api.sbis.ru/retail/order/state`);
 
-    const response: OrderStatusResponseDto = (await this.handleAPIRequest(url, {
+    externalIds.forEach((externalId) => {
+      url.searchParams.set('externalIds', externalId);
+    });
+
+    return (await this.handleAPIRequest(url, {
       method: 'GET',
     })) as OrderStatusResponseDto;
-
-    return response;
   }
 }

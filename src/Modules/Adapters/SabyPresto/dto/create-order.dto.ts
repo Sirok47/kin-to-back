@@ -3,22 +3,11 @@ import { formatToPrestoDate } from '../../../../Utils/dateHelpers';
 import { OrderedDishEntity } from '../../../Order/entities/order.dish.entity';
 
 export class PrestoCustomerDto {
-  /** Идентификатор клиента из внешней системы */
   externalId?: string;
-
-  /** Имя */
   name: string;
-
-  /** Отчество */
   patronymic?: string;
-
-  /** Фамилия */
   lastname?: string;
-
-  /** Электронная почта */
   email?: string;
-
-  /** Номер телефона */
   phone: string;
 }
 
@@ -157,39 +146,41 @@ export class CreatePrestoOrderDto {
   delivery: PrestoDeliveryDto;
 
   static assembleOrder(order: OrderEntity): CreatePrestoOrderDto {
+    const phone = order.user?.phoneNumber ?? order.guestPhone ?? '';
+    const name = order.user?.userProfile?.name ?? '';
     return {
       product: 'delivery',
       pointId: 172,
       comment: order.comment ?? undefined,
       customer: {
-        externalId: order.user.id,
-        name: order.user.userProfile?.name ?? '',
-        phone: order.user.phoneNumber,
-        lastname: order.user.userProfile?.name ?? '', //
-        patronymic: order.user.userProfile?.name ?? '', //
-        email: order.user.userProfile?.email ?? undefined,
+        externalId: order.user?.id,
+        name,
+        phone,
+        lastname: name,
+        patronymic: name,
+        email: order.user?.userProfile?.email ?? undefined,
       },
-      promocode: undefined, //
-      datetime: formatToPrestoDate(order.deliveryTimeLimit),
+      promocode: undefined,
+      datetime: formatToPrestoDate(order.deliveryTimeLimit ?? new Date()),
       delivery: {
         isPickup: false,
         addressJSON: order.accurateAddress ?? undefined,
         persons: undefined,
         district: undefined,
         changeAmount: order.changeAmount ?? undefined,
-        paymentType: 'card', //
+        paymentType: 'card',
         shopURL: undefined,
       },
       nomenclatures: order.nomenclature.map(
-        (dish: OrderedDishEntity): PrestoNomenclatureDto => {
+        (item: OrderedDishEntity): PrestoNomenclatureDto => {
           return {
-            externalId: dish.dish.id,
+            externalId: item.dishId ?? item.id,
             id: undefined,
-            nomNumber: dish.dish.prestoId.toString(),
-            count: dish.count,
-            name: dish.dish.name,
+            nomNumber: (item.dish?.prestoId ?? 0).toString(),
+            count: item.quantity,
+            name: item.dish?.name ?? '',
             modifiers: [],
-            priceListId: 0, //
+            priceListId: 0,
             hierarchicalId: undefined,
           };
         },
