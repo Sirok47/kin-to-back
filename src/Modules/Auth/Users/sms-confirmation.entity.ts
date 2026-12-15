@@ -1,6 +1,7 @@
 import { UserEntity } from './users.entity';
 import {
   Column,
+  CreateDateColumn,
   Entity,
   JoinColumn,
   OneToOne,
@@ -26,6 +27,9 @@ export class ConfirmationDataEntity {
 
   @Column('timestamp with time zone', { nullable: true })
   lastSentAt: Date | null;
+
+  @CreateDateColumn({ type: 'timestamp with time zone' })
+  createdAt: Date;
 
   @OneToOne(() => UserEntity, (user) => user.confirmationData, {
     onDelete: 'CASCADE',

@@ -107,23 +107,48 @@ export class DishEntity {
   @Column('boolean', { default: true })
   isActive: boolean = true;
 
-  static createEntry(input: DishInputModel, link: string): DishEntity {
-    const dish = new this();
-    dish.prestoId = input.externalId;
-    dish.name = input.name;
-    dish.description = input.description;
-    dish.price = input.price;
-    dish.categoryId = input.categoryId;
-    dish.measureUnit = input.measureUnit;
-    dish.measureValue = input.measureValue;
+  static toInput(entity: DishEntity): DishInputModel {
+    const labels: DishLabel[] = [];
+    if (entity.is_new) labels.push(DishLabelEnum.new);
+    if (entity.is_spicy) labels.push(DishLabelEnum.spicy);
+    if (entity.is_hit) labels.push(DishLabelEnum.hit);
 
-    input.labels.forEach((label) => {
-      dish['is_' + label] = true;
+    return {
+      externalId: entity.prestoId,
+      name: entity.name,
+      description: entity.description,
+      price: entity.price,
+      measureValue: entity.measureValue,
+      measureUnit: entity.measureUnit,
+      categoryId: entity.categoryId,
+      labels,
+    } as DishInputModel;
+  }
+
+  static applyTo(
+    target: DishEntity,
+    input: DishInputModel,
+    imagePath: string,
+  ): DishEntity {
+    target.prestoId = input.externalId;
+    target.name = input.name;
+    target.description = input.description;
+    target.price = input.price;
+    target.categoryId = input.categoryId;
+    target.measureUnit = input.measureUnit;
+    target.measureValue = input.measureValue;
+    target.is_new = false;
+    target.is_spicy = false;
+    target.is_hit = false;
+    (input.labels ?? []).forEach((label) => {
+      (target as any)['is_' + label] = true;
     });
+    target.imagePath = imagePath;
+    return target;
+  }
 
-    dish.imagePath = link;
-
-    return dish;
+  static createEntry(input: DishInputModel, link: string): DishEntity {
+    return this.applyTo(new DishEntity(), input, link);
   }
 
   setActiveState(newState: boolean): void {

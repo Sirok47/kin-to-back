@@ -30,8 +30,40 @@ export class MenuService {
     if (!dish) {
       throw new NotFoundException('Dish does not exist');
     }
-    await this.imageStorage.delete(dish.imagePath);
-    return this.repository.delete(id);
+    return this.repository.softDelete(id);
+  }
+
+  async updateDish(
+    id: string,
+    input: DishInputModel,
+    image?: Express.Multer.File,
+  ): Promise<DishEntity> {
+    const dish = await this.repository.findById(id);
+    if (!dish) {
+      throw new NotFoundException('Dish does not exist');
+    }
+
+    const merged: DishInputModel = { ...DishEntity.toInput(dish), ...input };
+    const imagePath = image
+      ? await this.imageStorage.upload(
+          `${image.originalname}-${Date.now()}.png`,
+          image.buffer,
+        )
+      : dish.imagePath;
+
+    return this.repository.transaction(async (manager) => {
+      const refsCount = await this.repository.countOrderReferences(id, manager);
+
+      if (refsCount > 0) {
+        await this.repository.softDelete(id, manager);
+        const next = DishEntity.createEntry(merged, imagePath);
+        next.isActive = dish.isActive;
+        return this.repository.save(next, manager);
+      }
+
+      DishEntity.applyTo(dish, merged, imagePath);
+      return this.repository.save(dish, manager);
+    });
   }
 
   async changeActiveState(id: string, status: boolean): Promise<boolean> {

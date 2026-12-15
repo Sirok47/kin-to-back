@@ -5,8 +5,9 @@
 ## Текущий статус
 
 - **Фаза 0 — выполнено** (см. раздел «Прогресс / решения»).
+- **Фаза 1 — выполнено (сущности)** (см. «Прогресс / решения»). Миграции генерит TypeORM, в прогрессе не учитываем.
 - **Фаза 2 — частично**: точечные правки Auth (см. «Прогресс / решения»). Остальное по Фазе 2 не делалось.
-- **Следующая — Фаза 1** (БД и сущности). Перед началом нужно закрыть «Нужны решения»: пункты 2–4. Пункт 1 (хранение картинок) отложен — используем текущий `ImageStorage` (Supabase) как есть.
+- **Следующая — Фаза 3** (Меню). Пункт 1 (хранение картинок) отложен — используем текущий `ImageStorage` (Supabase) как есть.
 - Правило: **одна сессия = одна фаза**, правки только по названной фазе. После фазы — обновить этот раздел и прогнать `yarn build`.
 
 ## Критичные расхождения (сводно)
@@ -68,13 +69,16 @@
 - [ ] `PUBLIC_BASE_URL` для `imageUrl` — **отложено** (вместе с вопросом хранения картинок).
 - [ ] Общий формат ошибок `{ message, code }` и коды 409 — **отложено** на потом (не срочно).
 
-### Фаза 1 — БД и сущности (миграции)
+### Фаза 1 — БД и сущности (миграции) — ✅ выполнено (сущности; миграции генерит TypeORM, в прогрессе не учитываем)
 
-- `dishes` (int id, `imagePath`, `categoryId` строкой, `labels` json, `prestoHierarchicalId`, `deletedAt`), `dishChoiceGroups`, `dishChoiceOptions`.
-- `users` / `addresses` (адреса отдельной таблицей, `defaultAddressId` / `lastUsedAddressId`).
-- `smsCodes` (`codeHash`, `expiresAt`, `attempts`, `createdAt`).
-- `siteSettings` (одна строка), `banners` (+`createdAt`, `imagePath`).
-- `orders` (полная модель раздела 10), `orderItems`, `orderStatusHistory`, `orderCounters` (`businessDate` PK + `lastNumber`), уникальные индексы.
+- [x] `dishes`, `dishChoiceGroups`, `dishChoiceOptions` (image-поле, `categoryId` строкой, labels, presto-id, `deletedAt`, группы/опции). `Dish.id` остаётся UUID (решение).
+- [x] `users` / `addresses` (отдельные таблицы, `defaultAddressId` / `lastUsedAddressId`).
+- [x] `smsCodes` = `ConfirmationData` (codeHash/expires/attempts/lastSentAt + `createdAt`).
+- [x] `siteSettings` = `ServiceStatus` (одна строка по смыслу), `banners` (`createdAt` + image-поле).
+- [x] `orders` / `orderItems`: основная модель есть (status, `userId` nullable+SET NULL, `guestPhone`, address JSON, payment/суммы/promo/gift/idempotency/presto/eta/anonymize/createdAt, `getBusinessDate`; items: kind/optionIds/modifiers/quantity/prices/total, ссылка на `dish` NOT NULL, без снапшотов). Решения: customerName/phone берём из связанного user (не дублируем), `itemsTotal` вычисляется из позиций, `businessDate` для номеров ведётся в `orderCounters` (не колонка order).
+- [x] `orders.number` (дневной номер, nullable до логики Фазы 6).
+- [x] `orderCounters` (`businessDate` PK + `lastNumber`).
+- [x] `orderStatusHistory` (orderId/status/reason/changedAt).
 
 ### Фаза 2 — Auth
 
@@ -142,21 +146,27 @@
 
 **Проверка:** `yarn build` — успешно.
 
-### Фаза 1 (частично, заказы — схема/сущности)
+### Фаза 1 — выполнено (сущности)
 
-**Сделано (только сущности/контракт, без миграций — миграции генерит TypeORM):**
-- `src/Modules/Order/entities/order.entity.ts`: `state`→`status` (`new|accepted|cooking|sent|closed|rejected`), `userId` nullable + `onDelete SET NULL`, добавлены `guestPhone`, JSON `address` (снимок), `paymentMethod`, `discountAmount/deliveryPrice/total/etaMinutes`, promo/gift-флаги, `anonymizeOnFinish`, `idempotencyKey` (unique), Presto-поля `prestoOrderId/prestoSentAt` + сохранены `accurateAddress/deliveryTimeLimit/changeAmount/comment`; добавлен `getBusinessDate('Europe/Moscow')` и метод `anonymize()`. Удалена связь с `PaymentEntity`.
-- `src/Modules/Order/entities/order.dish.entity.ts`: позиция как снимок (`kind/addonId/optionIds/name/modifiers/categoryId/imagePath/prestoHierarchicalId/quantity/unitPrice/discountAmount/total`), `dishId` uuid nullable `SET NULL`, `count`→`quantity`, `onDelete CASCADE` от заказа.
-- Удалён `order.payment.entity.ts`; из `order.module.ts`/репо/query убраны payment-связи.
-- Адаптированы под новую схему: `order.dto.ts`, `order.repository.ts`, `order.queryRepo.ts`, `order.service.ts`, `PrestoAdapter` (`dto/create-order.dto.ts`) — guest/user-null-safe, берёт снимок позиции.
-- `docs/API_CONTRACT.md`: добавлен раздел «Пропущено / не подтверждено» (`deliveryType`).
+**Сделано (сущности/код; миграции генерит TypeORM, в прогрессе не учитываем):**
+- `dishes` + `dishChoiceGroups` + `dishChoiceOptions` (`src/Modules/MenuCRUD/dishes.entity.ts`): image-поле, `categoryId` строкой, labels, presto-id, `deletedAt`, группы/опции. `Dish.id` остаётся UUID (решение).
+- `users` / `addresses` + `defaultAddressId`/`lastUsedAddressId` (`users.entity.ts`, `ProfileInfo/address.entity.ts`, `profiles.entity.ts`).
+- `smsCodes` = `ConfirmationData` (`sms-confirmation.entity.ts`): codeHash/expires/attempts/lastSentAt + добавлен `createdAt`.
+- `siteSettings` = `ServiceStatus` (`status.entity.ts`), `banners` с `createdAt` + image-поле (`banner.entity.ts`).
+- Заказы: `order.entity.ts` (status/userId nullable+SET NULL/guestPhone/address JSON/payment/суммы/promo-gift/idempotency/presto/eta/anonymize/createdAt/`getBusinessDate` + `number` nullable + связь `statusHistory`), `order.dish.entity.ts` (kind/addonId/optionIds/modifiers/quantity/prices/total, ссылка на dish NOT NULL, без снапшотов), `order-counter.entity.ts` (`businessDate` PK + `lastNumber`), `order-status-history.entity.ts`; сущности зарегистрированы в `order.module.ts`. Удалён `order.payment.entity.ts`; код адаптирован (dto/repo/query/service/PrestoAdapter).
+- `docs/API_CONTRACT.md`: раздел «Пропущено / не подтверждено» (`deliveryType`).
 
-**Принятые решения (заказы):**
-- `businessDate` отдельной колонкой не хранить — выводить из `createdAt` (Europe/Moscow). `number`-за-день и helper-таблица (`orderCounters`) — позже. `orderStatusHistory` — отложено.
-- `customerName/customerPhone` не дублировать в БД: имя не хранить; телефон гостя хранить (`guestPhone`); DTO-имя/телефон решаются маппингом. `itemsTotal` не хранить, итог (`total`) хранить. `dishId` остаётся uuid.
+**Принятые решения:**
+- `Dish.id` = UUID (не int).
+- Миграции TypeORM не генерируем/не учитываем в прогрессе; совпадение по смыслу при другом имени = готово.
+- `smsCodes` = существующая `ConfirmationData`.
+- `customerName/customerPhone` не дублируются в заказе — берутся из связанного user (гость: `guestPhone`); `itemsTotal` считается из позиций.
+- `businessDate` для номеров ведётся в `orderCounters` (отдельная таблица), не колонка `Order`. `Order.number` nullable до логики присвоения в Фазе 6.
+- `orderItems` без снапшотов, всегда ссылка на `dish` (NOT NULL); dish не меняется in-place (soft-delete + новая запись при обновлении).
 - Presto-нужные поля вне DTO сохранены (`accurateAddress/deliveryTimeLimit/changeAmount/presto*`).
+- Версионирование блюд (service/repo): точечный delete = soft-delete (картинку не удаляем), `deleteAll()` оставлен для debug/dev. `updateDish`: если на блюдо есть ссылки из `OrderedDishes` — старое soft-delete + создание новой записи через фабрику из merged-данных (`старое + новое`, новое в приоритете) с сохранением `isActive`/imagePath; если ссылок нет — in-place update. Проверка ссылок и мутация — в одной транзакции; логика в сервисе, репо только datasource/ORM-примитивы. `choiceGroups` в update/create пока не обрабатываем (следующий шаг).
 
-**Не делали (остаётся в Фазе 1):** сущности/миграции dishes/choiceGroups, users/addresses/smsCodes, siteSettings/banners, orderCounters/orderStatusHistory, номера-за-день; генерация миграций TypeORM. Фазы 6/7 (логика quote/create/admin/presto) — отдельно.
+**Проверка:** `yarn build` — успешно.
 
 ### Фаза 2 (частично, точечные правки)
 

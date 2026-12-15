@@ -7,6 +7,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { OrderedDishEntity } from './order.dish.entity';
+import { OrderStatusHistoryEntity } from './order-status-history.entity';
 import { UserEntity } from '../../Auth/Users/users.entity';
 import {
   DishListInputModel,
@@ -38,6 +39,9 @@ export class OrderEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @Column('int', { nullable: true })
+  number: number | null;
+
   @ManyToOne(() => UserEntity, (user) => user.orders, {
     nullable: true,
     onDelete: 'SET NULL',
@@ -54,6 +58,11 @@ export class OrderEntity {
     eager: true,
   })
   nomenclature: OrderedDishEntity[];
+
+  @OneToMany(() => OrderStatusHistoryEntity, (history) => history.order, {
+    cascade: true,
+  })
+  statusHistory: OrderStatusHistoryEntity[];
 
   @Column({ type: 'varchar', default: 'new' })
   status: OrderStatus;
