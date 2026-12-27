@@ -3,6 +3,7 @@ import {
   HttpStatus,
   Inject,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -44,7 +45,15 @@ export class AuthService {
 
     const code = await this.sendCodeForLogIn(user.phoneNumber);
 
-    return code!;
+    if (!code) {
+      throw new InternalServerErrorException(
+        'failed to create user, phoneNumber = ' +
+          user.phoneNumber +
+          ', code = ' +
+          code,
+      );
+    }
+    return code;
   }
 
   async sendCodeForLogIn(phoneNumber: string): Promise<number | null> {
