@@ -1,6 +1,6 @@
-import { IsPhoneNumber, IsUUID, Length } from 'class-validator';
+import { IsInt, IsPhoneNumber, Length, Max, Min } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { normalizeRuPhone } from '../../../Utils/phone';
 
 export class UserInputModel {
@@ -16,9 +16,16 @@ export class UserInputModel {
 }
 
 export class ConfirmCodeInputModel extends UserInputModel {
-  @ApiProperty({ type: String })
-  @IsUUID('4')
-  code: string;
+  @ApiProperty({
+    type: Number,
+    example: 1234,
+    description: '4-значный SMS-код подтверждения',
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1000)
+  @Max(9999)
+  code: number;
 }
 
 export class AdminInputModel {

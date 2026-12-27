@@ -29,8 +29,8 @@ import { RefreshTokenGuard } from '../../Middlewares/Guards/refreshToken.guard';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 
 class codeBody {
-  @ApiProperty({ type: String })
-  code: string;
+  @ApiProperty({ type: Number, example: 1234 })
+  code: number;
 }
 
 class tokenResponse {

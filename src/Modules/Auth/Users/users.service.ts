@@ -34,7 +34,7 @@ export class UsersService {
     return this.repository.softDelete(id);
   }
 
-  async genNewCode(user: UserEntity): Promise<string> {
+  async genNewCode(user: UserEntity): Promise<number> {
     const now = new Date();
     if (!user.confirmationData.canResend(now, config.SMS_RESEND_COOLDOWN_SEC)) {
       throw new HttpException(
@@ -43,9 +43,9 @@ export class UsersService {
       );
     }
 
-    const code = randomInt(1000, 10000).toString();
+    const code = randomInt(1000, 10000);
     user.confirmationData.newCode(
-      await this.crypto.toHash(code),
+      await this.crypto.toHash(code.toString()),
       config.SMS_CODE_TTL_MIN,
       now,
     );

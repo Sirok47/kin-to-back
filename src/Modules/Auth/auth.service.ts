@@ -39,7 +39,7 @@ export class AuthService {
     await this.adminsService.createAdmin(input);
   }
 
-  async signUp(input: UserInputModel): Promise<string> {
+  async signUp(input: UserInputModel): Promise<number> {
     const user = await this.usersService.createUser(input);
 
     const code = await this.sendCodeForLogIn(user.phoneNumber);
@@ -47,7 +47,7 @@ export class AuthService {
     return code!;
   }
 
-  async sendCodeForLogIn(phoneNumber: string): Promise<string | null> {
+  async sendCodeForLogIn(phoneNumber: string): Promise<number | null> {
     const user: UserEntity | null =
       await this.usersRepository.findByPhoneNumber(phoneNumber);
     if (!user) {
@@ -64,7 +64,7 @@ export class AuthService {
 
   async logInWithCode(
     phoneNumber: string,
-    code: string,
+    code: number,
     reqMeta: { IP: string; userAgent: string },
   ): Promise<{
     accessToken: string;
@@ -88,7 +88,7 @@ export class AuthService {
     }
 
     const isCodeValid = await this.crypto.compareHash(
-      code,
+      code.toString(),
       confirmationData.confirmationCode,
     );
     if (!isCodeValid) {
