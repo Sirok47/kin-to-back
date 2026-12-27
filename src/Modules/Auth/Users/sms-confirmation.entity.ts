@@ -13,17 +13,17 @@ export class ConfirmationDataEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column('varchar', { length: 100 })
-  confirmationCode: string;
+  @Column('varchar', { length: 100, default: '' })
+  confirmationCode: string = '';
 
   @Column('timestamp with time zone', { default: () => 'CURRENT_TIMESTAMP' })
-  confirmationCodeExpDate: Date;
+  confirmationCodeExpDate: Date = new Date(0);
 
   @Column('boolean', { default: false })
   isConfirmed: boolean = false;
 
   @Column('int', { default: 0 })
-  attempts: number;
+  attempts: number = 0;
 
   @Column('timestamp with time zone', { nullable: true })
   lastSentAt: Date | null;
