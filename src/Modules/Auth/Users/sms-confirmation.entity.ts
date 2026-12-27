@@ -56,7 +56,8 @@ export class ConfirmationDataEntity {
 
   isExpired(now: Date = new Date()): boolean {
     return (
-      !this.confirmationCode || this.confirmationCodeExpDate.getTime() < now.getTime()
+      !this.confirmationCode ||
+      this.confirmationCodeExpDate.getTime() < now.getTime()
     );
   }
 

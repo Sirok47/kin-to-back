@@ -1,185 +1,126 @@
-# План реализации контракта API «Кинто»
+﻿# План реализации контракта API «Кинто»
 
-Источник истины по контракту — `docs/API_CONTRACT.md`. Этот документ фиксирует расхождения текущего кода с контрактом и поэтапный план работ.
+Источник истины по контракту — `docs/API_CONTRACT.md`. В этом файле фиксируются актуальный статус реализации, принятые решения и остаток работ.
 
-## Текущий статус
+Правило работы: **одна сессия = одна фаза**, правки только по названной фазе. При изменении полей или эндпоинтов сначала обновляется `docs/API_CONTRACT.md`, затем код; после фазы обновляется этот файл и прогоняется `yarn build`.
 
-- **Фаза 0 — выполнено** (см. раздел «Прогресс / решения»).
-- **Фаза 1 — выполнено (сущности)** (см. «Прогресс / решения»). Миграции генерит TypeORM, в прогрессе не учитываем.
-- **Фаза 2 — частично**: точечные правки Auth (см. «Прогресс / решения»). Остальное по Фазе 2 не делалось.
-- **Следующая — Фаза 3** (Меню). Пункт 1 (хранение картинок) отложен — используем текущий `ImageStorage` (Supabase) как есть.
-- Правило: **одна сессия = одна фаза**, правки только по названной фазе. После фазы — обновить этот раздел и прогнать `yarn build`.
+## Статус фаз
 
-## Критичные расхождения (сводно)
+| Фаза | Тема | Статус |
+|---|---|---|
+| 0 | Фундамент: строковые enum, проверка JWT | Выполнено |
+| 1 | Сущности БД | Выполнено (миграции отстают от сущностей — см. «Остаток работ») |
+| 2 | Авторизация | Частично |
+| 3 | Меню | Частично |
+| 4 | Баннеры, файлы, статус сайта | Частично |
+| 5 | Профиль / аккаунт | Выполнено с ограничениями |
+| 6 | Заказы клиента и расчёт | Частично |
+| 7 | Админ-заказы | Выполнено |
+| 8 | Сквозное: Swagger, тесты, ошибки, лимиты | Не начато |
 
-### Безопасность (срочно)
+## Что сделано
 
-- `UserAuthGuard` / `AdminAuthGuard` вызывают `jwt.decode` вместо `verifyAsync` (`src/Middlewares/Guards/*.guard.ts`) — подпись и срок токена **не проверяются**. Контракт требует проверку на каждом запросе.
-- Нет варианта доступа «Все + клиент» (гость / с токеном) — сейчас всё закрыто `UserAuthGuard`.
+### Фаза 0 — фундамент
+- Enum'ы `DishCategoryIdEnum`, `MeasureUnitEnum`, `DishChoiceKindEnum` в `src/Modules/MenuCRUD/dishes.entity.ts` переведены на строковые значения (чинит `@IsEnum` и хранение строк).
+- `UserAuthGuard` и `AdminAuthGuard` (`src/Middlewares/Guards/`) переведены с `jwt.decode` на `jwt.verifyAsync`: проверяются подпись и срок действия, невалидный токен → `401`, клиент на админ-маршруте → `403`.
+- Добавлен `OptionalUserAuthGuard` (Фаза 6): нет токена → гость, невалидный/просроченный Bearer → `401`, валидный → `userId` в `request.params`.
 
-### Меню (`src/Modules/MenuCRUD/`)
+### Фаза 1 — сущности
+- `dishes` + `dishChoiceGroups` + `dishChoiceOptions` (`src/Modules/MenuCRUD/dishes.entity.ts`): строковый `categoryId`, `labels`, `imagePath`, `prestoId`, `deletedAt`, группы и варианты с `position`, `dishName`, `prestoHierarchicalId`.
+- `users` / `addresses` / `profiles` (`src/Modules/Auth/Users/`): отдельные таблицы адресов, `defaultAddressId` и `lastUsedAddressId`.
+- `smsCodes` = существующая `ConfirmationData` (`sms-confirmation.entity.ts`): `codeHash`, `expires`, `attempts`, `lastSentAt`, `createdAt` и методы проверки/сгорания кода.
+- `siteSettings` = `ServiceStatus`, `banners` с `createdAt` и полем изображения.
+- Заказы: `OrderEntity`, `OrderedDishEntity`, `OrderCounterEntity` (`businessDate` PK + `lastNumber`), `OrderStatusHistoryEntity`; зарегистрированы в `order.module.ts`, удалён `order.payment.entity.ts`. В `OrderEntity` — `status`, `userId` nullable + `SET NULL`, `guestPhone`, `address` JSON, `paymentMethod`, суммы, промо/подарок, `idempotencyKey`, `presto*`, `etaMinutes`, `anonymizeOnFinish`, `createdAt`, `getBusinessDate()`, `anonymize()`.
+- Версионирование блюд при обновлении (`menu.service.ts`): если на блюдо есть ссылки из `OrderedDishes`, старое soft-delete и создаётся новая запись из объединённых данных с сохранением `isActive`/`imagePath`; иначе обновление in-place. Проверка ссылок и мутация — в одной транзакции. `DELETE /menu/:id` — soft-delete, картинку не удаляет.
 
-- `GET /menu` возвращает `{ dishes: [...] }`, а контракт — голый `Dish[]`; поле `imageLink` вместо `imageUrl`.
-- `id` — UUID, контракт — `number` (int).
-- Нет `choiceGroups` / `dishChoiceOptions` (ни таблиц, ни логики).
-- `DishCategoryIdEnum` / `MeasureUnitEnum` объявлены как **числовые** enum (`{ 'g', 'ml' }` → 0, 1, 2) — ломает валидацию `IsEnum` и хранение строк.
-- `POST` / `PUT /menu` не соответствуют `CreateDishRequest`: нет цен из Presto, нет сохранения `id` групп/вариантов, нет soft-delete.
-- `PATCH /menu/:id/status` возвращает 204, контракт — `AdminDish`; `DELETE` — hard delete + удаление картинки (контракт — soft delete, картинку блюда не удалять).
-- Нет `POST /admin/upload`, а `GET /admin/presto/menu` живёт как `/order/menu`.
+### Фаза 2 — авторизация
+- `POST /auth/code` с телом `{ phoneNumber, code }` вместо `POST /auth/code/:number` (исправлен баг с `@Param` и кодированием `+` в URL).
+- Нормализация телефона к `+7XXXXXXXXXX` (`src/Utils/phone.ts`, `@Transform` в `UserInputModel`) для `sendCode`, `signup`, `/code`.
+- Админ: приоритет записи в БД, fallback на `ADMIN_LOGIN` + `ADMIN_PASSWORD_HASH` (bcrypt) из env; для env-админа в JWT `userId = ADMIN_LOGIN`.
+- Ограничения SMS-кодов: `SMS_CODE_TTL_MIN` (по умолчанию 5), `SMS_CODE_MAX_ATTEMPTS` (5), `SMS_RESEND_COOLDOWN_SEC` (60), одноразовый код, сгорание после превышения попыток, cooldown → `429`, per-route `@Throttle` на `sendCode`/`signup`/`/code`.
+- Сохранён `POST /auth/refresh`.
 
-### Заказы (`src/Modules/Order/`) — переписать почти целиком
+### Фаза 3 — меню
+- `imageLink` → `imageUrl` в view/DTO/маппинге (`DishViewModel`, `AdminDishViewModel`); поле БД `imagePath` не менялось.
+- `POST /menu` (multipart) возвращает `AdminDishViewModel`; добавлен `PUT /menu/:id` (файл опционален, `uploadPhotoPipeOptional`) → `AdminDishViewModel`.
+- `PATCH /menu/:id/status` принимает `{ isActive: boolean }` и возвращает `AdminDishViewModel` (вместо `204`).
+- `choiceGroups` читаются и пишутся в `GET /menu`, `GET /menu/all`, `POST`/`PUT /menu`, а также используются при расчёте `POST /orders/quote` и `POST /orders`.
+- `menu.dto.ts` переписан в UTF-8 (исправлены битые кириллические описания Swagger).
 
-- Нет `POST /orders/quote`, `POST /orders`, `GET /admin/orders`, `PATCH /admin/orders/:id/status`, `POST /admin/orders/:id/presto`.
-- Модель `OrderEntity` не содержит: `businessDate`, `number`, `deliveryType`, `address` как JSON, `paymentMethod`, `itemsTotal` / `discountAmount` / `deliveryPrice` / `total`, `status`, `etaMinutes`, `idempotencyKey`, `prestoSentAt` / `prestoOrderId`, `anonymizeOnFinish`, `isBirthday` / `isOrganization` / `appliedPromotion` / `giftKey`.
-- Нет `orderItems` (снимок), `orderStatusHistory`, `orderCounters`, подарков (`kind: gift`).
-- Нет логики акций / доставки / добавок / подарков и серверного расчёта цен (`pricing` / `promotions` с фронта).
-- Статусы (`created` / `in progress` / ...) не совпадают с контрактом (`new` / `accepted` / `cooking` / `sent` / `closed` / `rejected`).
+### Фаза 4 — баннеры, файлы, статус
+- `uploadPhotoPipe` / `uploadPhotoPipeOptional`: JPEG/PNG/WebP/GIF, ≤ 5 МБ, проверка содержимого (magic bytes) с соответствием MIME; `413` при превышении размера, `415` при неподдерживаемом формате/содержимом, `400` при отсутствии обязательного файла.
+- `imageUrl` в `BannerViewModel`; `POST /banner` возвращает созданный `BannerViewModel`; `GET /banner` сортирует по `createdAt DESC`. Имя файла и `contentType` определяются по MIME, а не хардкодятся под png.
+- `GET/PUT /status`: get-or-create единственной записи (дефолт `{ isActive: false, approxReadyTime: 0, approxDeliveryTime: 0 }`), `PUT` возвращает `SiteStatus`; минуты валидируются как `@IsInt() @Min(0)`.
 
-### Профиль / аккаунт (`src/Modules/Auth/Users/ProfileInfo/`)
+### Фаза 5 — профиль / аккаунт
+- `GET/PUT /account/profile` → `{ profile }`, `DELETE /account/profile` → `{ deleted: true }`; legacy `/user-info` оставлен как alias для GET/PUT.
+- Профиль отдаёт/принимает `addresses[]`, `defaultAddressId`, `lastUsedAddressId` на существующих сущностях; плоские строковые поля оставлены для совместимости.
+- `DELETE /account/profile` анонимизирует заказы пользователя (`OrderEntity.anonymize()`), удаляет сессии, адреса, профиль и делает soft-delete пользователя.
+- `GET /order/my` сохранён по решению пользователя вместо `/account/orders`, возвращает `{ orders: OrderHistory[] }`.
 
-- Роут `/user-info` вместо `/account/profile`; поля `name` / `email` / `address` вместо `addresses[]`, `defaultAddressId`, `lastUsedAddressId`.
-- Нет `DELETE /account/profile` и обезличивания заказов.
-- Нет `GET /account/orders` (есть `/order/my`, другая форма).
+### Фаза 6 — заказы клиента
+- `POST /orders/quote` и `POST /orders` рядом со старыми `/order*` (старые маршруты не удалены). `POST /orders` требует `Idempotency-Key` (UUID), повтор возвращает тот же результат (`201` при создании, `200` при повторе).
+- Расчёт (`OrderService.quote()`): позиции, добавки и опции проверяются по БД (`findActiveByIds`), проверяются активность блюд, принадлежность `optionIds` блюду, `minSelected`/`maxSelected`; добавка допустима только из категорий `toppings`/`extras`.
+- Создание заказа: проверка `SiteStatus.isActive` (`409 SITE_DISABLED`), пересчёт quote, проверка `expectedTotal` (`409 PRICE_CHANGED` + quote), проверка промо (`409 PROMOTION_UNAVAILABLE`), `409 DELIVERY_PRICE_UNKNOWN`, сохранение в транзакции с дневным номером через `OrderCounterEntity` (`Europe/Moscow`) и первой записью `OrderStatusHistory` (`new`).
+- Маппинг позиций: `dishId`/`addonId` в API = UUID `DishEntity.id`, `prestoId` наружу не отдаётся; `kind=dish|addon|gift`; `dishId` nullable только для `gift`; `addonId` в API/истории — alias `dishId` для добавки, отдельная колонка не хранится; `giftKey` в `modifiers`/имя подарка.
 
-### Баннеры / файлы (`src/Modules/BannerCRUD/`, `src/Modules/Adapters/ImageStorage/`)
+### Фаза 7 — админ-заказы
+- Все три маршрута под `AdminAuthGuard`: `GET /admin/orders` → `AdminOrder[]`, `PATCH /admin/orders/:id/status` → `AdminOrder`, `POST /admin/orders/:id/presto` → `AdminOrder`.
+- DTO и маппинг (`src/Modules/Order/entities/order.dto.ts`, `order.entity.ts`, `order.dish.entity.ts`): `OrderStatusEnum`, `UpdateOrderStatusRequestDto`, `AdminOrderViewModel`/`AdminOrderItemViewModel`/`AdminOrderStatusHistoryItem`, `mapToAdminOrderViewModel()`, `mapToAdminOrderItemViewModel()`.
+- `OrderService.updateOrderStatus()`: блокировка строки, проверка переходов, `rejectionReason` обязателен для `rejected`, запись в `statusHistory`, при `anonymizeOnFinish` и переходе в `closed`/`rejected` вызывается `anonymize()`.
+- `OrderService.sendOrderToPresto()`: идемпотентность по `prestoOrderId`, `502 PRESTO_UNAVAILABLE` при ошибке Presto, `prestoSentAt` проставляется только после подтверждения, статус заказа не меняется.
+- `CreatePrestoOrderDto.assembleOrder()`: `paymentType`, `isPickup`, `addressJSON`, `changeAmount`, `datetime` с учётом `etaMinutes`, имя/телефон из заказа, `cost` и `hierarchicalId` позиций.
 
-- `GET /banner` → `{ items: [] }` вместо `Banner[]`; `bannerLink` вместо `imageUrl`; `id` number вместо string; нет сортировки по `createdAt`.
-- `POST /banner` возвращает `{ id }`, контракт — `Banner`.
-- Хранение в **Supabase**, контракт — **локальный диск VPS + nginx** (архитектурное решение, см. «Нужны решения»).
-- `uploadPhotoPipe` разрешает только png/jpeg, до 10 МБ, проверка по MIME; контракт — jpeg/png/webp/gif, ≤ 5 МБ, проверка **содержимого**.
+## Принятые решения
 
-### Статус сайта (`src/Modules/ServiceStatus/`)
+- **ID блюд**: `Dish.id` остаётся UUID, хотя контракт требует `int` (переход ломает данные и существующие заказы). ID групп и вариантов — `int`.
+- **Картинки**: пока остаётся Supabase через абстракцию `ImageStorage`. Переход на локальный диск VPS + nginx, `PUBLIC_BASE_URL` и сборка полного `imageUrl` из относительного пути отложены. Переименование `imageLink`/`bannerLink` → `imageUrl` сделано только в view/DTO; колонки БД не менялись.
+- **Данные заказа**: `customerName`/`customerPhone` не дублируются в `Orders`, берутся из связанного `user` (`userProfile.name`, `phoneNumber`) или `guestPhone`; `itemsTotal` вычисляется из позиций; `businessDate` для нумерации ведётся в `orderCounters`, а не колонкой заказа; `OrderedDishes` без колонок-снапшотов (`categoryId`, `imagePath`, `prestoHierarchicalId`).
+- **Админ-заказы**: из-за отсутствия `customerName` в БД имя берётся из `user.userProfile.name`, для гостя — `guestPhone`, а при обезличивании (`userId === null && guestPhone === null`) — «Клиент удалён»; введённое гостем при оформлении имя не сохраняется. `AdminOrder.items[].category` = `dish.categoryId` (`'gift'` для подарка), `deliveryType` выводится эвристикой по `address`, `sentToPresto` = `prestoSentAt != null`. Переходы статусов: только вперёд `new → accepted → cooking → sent → closed` и `rejected` из любого статуса; остальные → `409 INVALID_STATUS_TRANSITION`. От повторной отправки в Presto защита — `pessimistic_write` на строку заказа на время внешнего запроса (без новой колонки в схеме).
+- **Админ**: приоритет БД, fallback на env (`ADMIN_LOGIN` + `ADMIN_PASSWORD_HASH`), `POST /auth/admin/create` сохранён.
+- **Профиль**: `UpdateProfileRequest` совместимый (плоские поля + опциональные адреса/id), без жёсткого приведения к `UserProfile`; `deliveryType` в истории определяется эвристикой; `items.image` возвращает сохранённый `dish.imagePath` без `PUBLIC_BASE_URL`.
+- **Миграции**: TypeORM-миграции не генерировались после Фазы 1; совпадение сущностей по смыслу учитывается как выполненное, но схема БД отстаёт от кода (см. остаток).
 
-- `PUT /status` возвращает 204, контракт — `SiteStatus` с телом.
-- Миграции делали `interval`, а entity — `integer` (рассинхрон); нет гарантии одной строки.
-
-### Авторизация (`src/Modules/Auth/`)
-
-- `sendCode` / `signup` возвращают код в ответе; контракт в проде требует `204`, одноразовый код с коротким TTL и лимитом попыток. Сейчас TTL = 1 день, нет `attempts`, нет SMS-адаптера.
-- Баг: `@Post('/code/:number')` + `@Param() { phoneNumber }` — имена не совпадают, телефон будет `undefined`.
-- Админ хранится в БД, контракт — логин / хеш пароля в env.
-- Нет нормализации телефона к `+7…`.
-
-## План (по фазам)
-
-### Фаза 0 — решения и фундамент — ✅ ВЫПОЛНЕНО
-
-- [x] Починить enum на строковые значения (`DishCategoryIdEnum`, `MeasureUnitEnum`, `DishChoiceKindEnum` в `src/Modules/MenuCRUD/dishes.entity.ts`).
-- [x] Починить guard'ы на `verifyAsync` (подпись + exp + роль): `UserAuthGuard`, `AdminAuthGuard`.
-- [ ] `PUBLIC_BASE_URL` для `imageUrl` — **отложено** (вместе с вопросом хранения картинок).
-- [ ] Общий формат ошибок `{ message, code }` и коды 409 — **отложено** на потом (не срочно).
-
-### Фаза 1 — БД и сущности (миграции) — ✅ выполнено (сущности; миграции генерит TypeORM, в прогрессе не учитываем)
-
-- [x] `dishes`, `dishChoiceGroups`, `dishChoiceOptions` (image-поле, `categoryId` строкой, labels, presto-id, `deletedAt`, группы/опции). `Dish.id` остаётся UUID (решение).
-- [x] `users` / `addresses` (отдельные таблицы, `defaultAddressId` / `lastUsedAddressId`).
-- [x] `smsCodes` = `ConfirmationData` (codeHash/expires/attempts/lastSentAt + `createdAt`).
-- [x] `siteSettings` = `ServiceStatus` (одна строка по смыслу), `banners` (`createdAt` + image-поле).
-- [x] `orders` / `orderItems`: основная модель есть (status, `userId` nullable+SET NULL, `guestPhone`, address JSON, payment/суммы/promo/gift/idempotency/presto/eta/anonymize/createdAt, `getBusinessDate`; items: kind/optionIds/modifiers/quantity/prices/total, ссылка на `dish` NOT NULL, без снапшотов). Решения: customerName/phone берём из связанного user (не дублируем), `itemsTotal` вычисляется из позиций, `businessDate` для номеров ведётся в `orderCounters` (не колонка order).
-- [x] `orders.number` (дневной номер, nullable до логики Фазы 6).
-- [x] `orderCounters` (`businessDate` PK + `lastNumber`).
-- [x] `orderStatusHistory` (orderId/status/reason/changedAt).
+## Остаток работ
 
 ### Фаза 2 — Auth
-
-- `sendCode` / `signup` → в проде `204`, одноразовый хеш-код, TTL 3–5 мин, лимит попыток / отправок, SMS-адаптер (заглушка + конфиг).
-- Исправить маршрут `:phoneNumber`, нормализация `+7`.
-- Админ: env-логин / хеш (согласовать, см. «Нужны решения»).
-- Сохранить `POST /auth/refresh`.
-
-Частично сделано (вне строгого порядка фаз, точечные правки):
-- [x] Маршрут подтверждения кода: `POST /auth/code/:number` + `@Param` → `POST /auth/code` с телом `{ phoneNumber, code }` (`ConfirmCodeInputModel`); контракт обновлён.
-- [x] Админ: fallback на env (`ADMIN_LOGIN` + `ADMIN_PASSWORD_HASH`, bcrypt), приоритет у БД.
-- [x] Лимиты SMS: TTL 3–5 мин (config), cooldown повторной отправки, одноразовый код, попытки ввода с 429/сгоранием кода; per-route `@Throttle` на `sendCode`/`signup`/code.
-- [x] Нормализация телефона к `+7` (`normalizeRuPhone` + `@Transform` в DTO; покрывает `sendCode`/`signup`/`/code`).
-- [ ] Ответ `204` в проде (сейчас код всё ещё возвращается для дебага).
-- [ ] SMS-адаптер (заглушка + конфиг).
-- [ ] Миграции/финальная схема `smsCodes` — решается в Фазе 1 (Prisma).
+- В проде `sendCode`/`signup` должны отвечать `204` без кода в теле (сейчас `{ code }` для дебага).
+- SMS-адаптер (заглушка + конфиг) вместо возврата кода в ответе.
+- По confirmed-решению — полностью перевести админа на env и убрать `POST /auth/admin/create` и записи админов в БД.
 
 ### Фаза 3 — Меню
-
-- `GET /menu` → `Dish[]`, `GET /menu/all` → `AdminDish[]`, правильные типы / id / `imageUrl` / `labels`.
-- `POST` / `PUT` из `CreateDishRequest`, цены из Presto, сохранение `id`, soft-delete, `PATCH` → `AdminDish`.
-- `POST /admin/upload`, `GET /admin/presto/menu`.
+- `GET /menu` → `Dish[]`, `GET /menu/all` → `AdminDish[]` (сейчас `{ dishes: [...] }`); не отдавать `isActive` в публичном `Dish`.
+- `POST`/`PUT /menu` по `CreateDishRequest`: цены, `priceDelta` и `dishName` брать из Presto, а не от клиента; сохранять `id` существующих групп/вариантов при `PUT` (сейчас `buildChoiceGroups` пересоздаёт их), проверять чужой/повторённый `id` → `400`.
+- Добавить `POST /admin/upload` → `{ url }` и `GET /admin/presto/menu` (сейчас меню Presto доступно на `/order/menu`).
+- Решить вопрос перехода `Dish.id` на `int`.
 
 ### Фаза 4 — Баннеры, файлы, статус
+- `GET /banner` → `Banner[]` (сейчас `{ items: [] }`), `Banner.id` отдавать строкой.
+- Переход на локальный диск VPS: относительные пути в БД, `PUBLIC_BASE_URL`, сборка `imageUrl` на домене бэкенда, nginx `client_max_body_size ≥ 6 МБ`, удаление файлов, inclusion папки uploads в бэкап. Это же затронет `items.image` истории заказов и `imageUrl` блюд/баннеров.
+- Гарантия одной строки `siteSettings` на уровне БД (сейчас только get-or-create в сервисе).
 
-- Форматы / ответы по контракту, проверка содержимого, webp/gif, 5 МБ.
-- Локальное хранение (если выбираем VPS) + заметки по nginx `client_max_body_size`, отдача статики.
-- `PUT /status` → тело `SiteStatus`; одна строка гарантированно.
-
-### Фаза 5 — Профиль / аккаунт
-
-- `/account/profile` GET / PUT / DELETE, модель адресов; `DELETE` — транзакция обезличивания; `GET /account/orders` в форме `OrderHistory[]`.
+### Фаза 5 — Профиль
+- При переходе на `PUBLIC_BASE_URL` — отдавать полный URL в `items.image` истории заказов.
+- Согласовать окончательно `/account/orders` vs оставленный по решению `/order/my`.
 
 ### Фаза 6 — Заказы и цены
+- Перенести чистые функции акций, скидок, доставки, добавок и подарков из фронтенда (`pricing.ts`, `deliverySurcharges.ts`, `addons.ts`, `select-order-gift`): сейчас `discountAmount = 0`, `getDeliveryPrice()` возвращает `0`, `availablePromotions` минимальны.
+- Добавить снимки в `OrderedDishEntity` (`categoryId`, `imagePath`, `prestoHierarchicalId`) и `customerName` в `Orders` (иначе имя гостя в админке теряется).
+- Сгенерировать TypeORM-миграцию под изменения схемы Фаз 1/6/7: существующие миграции (последняя от 19.12.2026) не содержат `choiceGroups`, новых полей `Orders`/`OrderedDishes`, `orderCounters`, `orderStatusHistory`.
+- Убрать старые `/order*` маршруты после перехода фронтенда.
 
-- Портировать чистые функции акций / доставки / добавок / подарков на бэкенд.
-- `POST /orders/quote` и `POST /orders` со всеми проверками, пересчётом, `Idempotency-Key`, номером через `orderCounters` в транзакции, снимком позиций / подарков, гостем vs клиентом.
-
-### Фаза 7 — Админ-заказы
-
-- `GET /admin/orders`, `PATCH /admin/orders/:id/status` (история статусов, причина), `POST /admin/orders/:id/presto` (`sentToPresto` только после подтверждения, 502 при ошибке).
+### Фаза 7 — Админ-заказы (ограничения)
+- Передавать модификаторы/варианты и подарки в payload Presto: в `OrderedDishEntity` нет Presto `hierarchicalId` вариантов, сейчас `modifiers: []` и `nomNumber` берётся из `dish.prestoId`.
+- При необходимости — вынести блокировку отправки в Presto из DB-транзакции (отдельное поле-маркер вместо удержания `pessimistic_write` на время HTTP-запроса).
 
 ### Фаза 8 — Сквозное
+- Привести Swagger/DTO в полное соответствие с контрактом.
+- Unit- и e2e-тесты.
+- Единый формат ошибок `{ message, code }` и коды `409` для legacy-маршрутов; `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })` (сейчас только `transform: true`).
+- Проверить лимиты: глобально `10s / 3 req`, дополнительно `@Throttle` на `sendCode`/`signup`/`/code`.
 
-- Swagger / DTO, тесты (unit + e2e), лимиты, ревью кодов ошибок, частичный `ValidationPipe` (whitelist / forbidNonWhitelisted).
-
-## Нужны решения перед реализацией
-
-1. **Картинки**: оставить Supabase или перейти на локальный диск VPS (как в контракте)? Это влияет на `ImageStorage` (адаптер уже абстрагирован — можно добавить `LocalStorage`).
-2. **ID блюд**: контракт требует `int`, сейчас `UUID` — это ломающая миграция данных. Подтверждаем переход?
-3. **Админ**: переносить логин / хеш из БД в env (как в контракте) или оставить в БД?
-4. **Старые таблицы / данные заказов**: переписываем `Order`-модель «с нуля» с миграцией или допускаем потерю текущих dev-данных?
-
-## Прогресс / решения
-
-### Фаза 0 — выполнено
-
-**Сделано:**
-- Enum'ы в `src/Modules/MenuCRUD/dishes.entity.ts` переведены на строковые значения (`'soup' = 'soup'` и т.д.). Это чинит `@IsEnum` в `menu.dto.ts` и хранение строковых `categoryId` / `measureUnit`.
-- `UserAuthGuard` и `AdminAuthGuard` (`src/Middlewares/Guards/`) переведены с `jwt.decode` на `jwt.verifyAsync` — теперь проверяются подпись и срок действия; невалидный токен → `401`, клиент на админ-маршруте → `403`.
-
-**Принятые решения:**
-- Формат ошибок `{ message, code }` и коды 409 — делаем позже (отдельная задача, не в Фазе 0).
-- Место хранения картинок (VPS vs Supabase) — **отложено**, низший приоритет. Пока остаётся Supabase + `imageLink`/`bannerLink`; `PUBLIC_BASE_URL` тоже отложен.
-
-**Проверка:** `yarn build` — успешно.
-
-### Фаза 1 — выполнено (сущности)
-
-**Сделано (сущности/код; миграции генерит TypeORM, в прогрессе не учитываем):**
-- `dishes` + `dishChoiceGroups` + `dishChoiceOptions` (`src/Modules/MenuCRUD/dishes.entity.ts`): image-поле, `categoryId` строкой, labels, presto-id, `deletedAt`, группы/опции. `Dish.id` остаётся UUID (решение).
-- `users` / `addresses` + `defaultAddressId`/`lastUsedAddressId` (`users.entity.ts`, `ProfileInfo/address.entity.ts`, `profiles.entity.ts`).
-- `smsCodes` = `ConfirmationData` (`sms-confirmation.entity.ts`): codeHash/expires/attempts/lastSentAt + добавлен `createdAt`.
-- `siteSettings` = `ServiceStatus` (`status.entity.ts`), `banners` с `createdAt` + image-поле (`banner.entity.ts`).
-- Заказы: `order.entity.ts` (status/userId nullable+SET NULL/guestPhone/address JSON/payment/суммы/promo-gift/idempotency/presto/eta/anonymize/createdAt/`getBusinessDate` + `number` nullable + связь `statusHistory`), `order.dish.entity.ts` (kind/addonId/optionIds/modifiers/quantity/prices/total, ссылка на dish NOT NULL, без снапшотов), `order-counter.entity.ts` (`businessDate` PK + `lastNumber`), `order-status-history.entity.ts`; сущности зарегистрированы в `order.module.ts`. Удалён `order.payment.entity.ts`; код адаптирован (dto/repo/query/service/PrestoAdapter).
-- `docs/API_CONTRACT.md`: раздел «Пропущено / не подтверждено» (`deliveryType`).
-
-**Принятые решения:**
-- `Dish.id` = UUID (не int).
-- Миграции TypeORM не генерируем/не учитываем в прогрессе; совпадение по смыслу при другом имени = готово.
-- `smsCodes` = существующая `ConfirmationData`.
-- `customerName/customerPhone` не дублируются в заказе — берутся из связанного user (гость: `guestPhone`); `itemsTotal` считается из позиций.
-- `businessDate` для номеров ведётся в `orderCounters` (отдельная таблица), не колонка `Order`. `Order.number` nullable до логики присвоения в Фазе 6.
-- `orderItems` без снапшотов, всегда ссылка на `dish` (NOT NULL); dish не меняется in-place (soft-delete + новая запись при обновлении).
-- Presto-нужные поля вне DTO сохранены (`accurateAddress/deliveryTimeLimit/changeAmount/presto*`).
-- Версионирование блюд (service/repo): точечный delete = soft-delete (картинку не удаляем), `deleteAll()` оставлен для debug/dev. `updateDish`: если на блюдо есть ссылки из `OrderedDishes` — старое soft-delete + создание новой записи через фабрику из merged-данных (`старое + новое`, новое в приоритете) с сохранением `isActive`/imagePath; если ссылок нет — in-place update. Проверка ссылок и мутация — в одной транзакции; логика в сервисе, репо только datasource/ORM-примитивы. `choiceGroups` в update/create пока не обрабатываем (следующий шаг).
-
-**Проверка:** `yarn build` — успешно.
-
-### Фаза 2 (частично, точечные правки)
-
-**Сделано:**
-- `POST /auth/code/:number` (баг: `@Param` `number` ≠ `phoneNumber`, плюс кодирование `+` в URL) заменён на `POST /auth/code` с телом `{ phoneNumber, code }` (`ConfirmCodeInputModel`, `src/Modules/Auth/Users/users.dto.ts`, `src/Modules/Auth/auth.controller.ts`). Контракт `docs/API_CONTRACT.md` обновлён.
-- `adminLogIn`: приоритет БД, fallback на env (`ADMIN_LOGIN`, `ADMIN_PASSWORD_HASH` bcrypt) (`src/Modules/Auth/auth.service.ts`, `src/Settings/config.ts`). Для env-админа в JWT `userId = ADMIN_LOGIN`.
-- Лимиты/TTL SMS (без миграций, без SMS-адаптера, код в ответе пока оставлен для дебага): `SMS_CODE_TTL_MIN`/`SMS_CODE_MAX_ATTEMPTS`/`SMS_RESEND_COOLDOWN_SEC` в config; `sms-confirmation.entity.ts` — сохранён `newCode(...)`, добавлены `attempts`/`lastSentAt` и методы `canResend/isExpired/hasAttemptsLeft/registerFailedAttempt/invalidateCode/consumeCode`; `users.service.ts` — cooldown -> 429; `auth.service.ts` — проверка TTL/attempts/одноразовость; `auth.controller.ts` — `@Throttle` 3/60с на `sendCode`/`signup`, 10/60с на `/code`.
-- Нормализация телефона: `src/Utils/phone.ts` (`normalizeRuPhone`, `8`/`+7`/10 цифр/разделители -> `+7XXXXXXXXXX`) + `@Transform` в `UserInputModel` (`src/Modules/Auth/Users/users.dto.ts`), покрывает `sendCode`/`signup`/`/code`.
-
-**Не делали (остаётся в Фазе 2):** `204` в проде, SMS-адаптер. Схема/миграции — Фаза 1 (Prisma).
-
-**Проверка:** `yarn build` — успешно.
-
-### Журнал
-- Фаза 0 — выполнено (enum + guards).
-- Фаза 2 — частично (маршрут /code, env-admin fallback, лимиты/TTL SMS, нормализация телефона).
+## Открытые вопросы
+1. **Картинки**: оставить Supabase или перейти на локальный диск VPS (как в контракте)? Влияет на `ImageStorage`, `PUBLIC_BASE_URL`, nginx и бэкапы.
+2. **ID блюд**: подтверждать ли переход `UUID → int` (ломающая миграция данных и ссылок в заказах)?
+3. **Админ**: переносить логин/хеш полностью из БД в env или оставить гибрид (БД + env-fallback)?
+4. **Схема и данные заказов**: переписывать `Order`-модель «с нуля» с миграцией или допускать потерю текущих dev-данных?

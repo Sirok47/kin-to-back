@@ -1,4 +1,4 @@
-import {
+﻿import {
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -73,9 +73,6 @@ export class DishEntity {
   @Column('varchar', { length: 100 })
   name: string;
 
-  // @Column('varchar', { length: 100 })
-  // prestoName: string;
-
   @Column('varchar', { length: 1000 })
   description: string;
 
@@ -122,6 +119,20 @@ export class DishEntity {
       measureUnit: entity.measureUnit,
       categoryId: entity.categoryId,
       labels,
+      choiceGroups: (entity.choiceGroups ?? []).map((g) => ({
+        id: g.id,
+        kind: g.kind ?? undefined,
+        title: g.title,
+        minSelected: g.minSelected,
+        maxSelected: g.maxSelected,
+        options: (g.options ?? []).map((o) => ({
+          id: o.id,
+          name: o.name,
+          priceDelta: o.priceDelta,
+          dishName: o.dishName,
+          prestoHierarchicalId: o.prestoHierarchicalId,
+        })),
+      })),
     } as DishInputModel;
   }
 
@@ -164,8 +175,26 @@ export class DishEntity {
       price: this.price,
       measureUnit: this.measureUnit,
       measureValue: this.measureValue,
-      imageLink: this.imagePath,
-      labels: [],
+      imageUrl: this.imagePath,
+      labels: [] as DishLabel[],
+      choiceGroups: (this.choiceGroups ?? [])
+        .slice()
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+        .map((g) => ({
+          id: g.id,
+          kind: g.kind ?? null,
+          title: g.title,
+          minSelected: g.minSelected,
+          maxSelected: g.maxSelected,
+          options: (g.options ?? [])
+            .slice()
+            .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+            .map((o) => ({
+              id: o.id,
+              name: o.name,
+              priceDelta: o.priceDelta ?? 0,
+            })),
+        })),
     } as DishViewModel;
 
     if (this.is_spicy) dish.labels.push(DishLabelEnum.spicy);
@@ -184,8 +213,28 @@ export class DishEntity {
       price: this.price,
       measureUnit: this.measureUnit,
       measureValue: this.measureValue,
-      imageLink: this.imagePath,
-      labels: [],
+      imageUrl: this.imagePath,
+      labels: [] as DishLabel[],
+      choiceGroups: (this.choiceGroups ?? [])
+        .slice()
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+        .map((g) => ({
+          id: g.id,
+          kind: g.kind ?? null,
+          title: g.title,
+          minSelected: g.minSelected,
+          maxSelected: g.maxSelected,
+          options: (g.options ?? [])
+            .slice()
+            .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+            .map((o) => ({
+              id: o.id,
+              name: o.name,
+              priceDelta: o.priceDelta ?? 0,
+              dishName: o.dishName ?? null,
+              prestoHierarchicalId: o.prestoHierarchicalId ?? null,
+            })),
+        })),
       prestoHierarchicalId: this.prestoId,
       isActive: this.isActive,
     } as AdminDishViewModel;

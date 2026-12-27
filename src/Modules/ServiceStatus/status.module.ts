@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+﻿import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ServiceStatusEntity } from './status.entity';
 import { ServiceStatusController } from './status.controller';
@@ -8,6 +8,6 @@ import { StatusService } from './status.service';
   imports: [TypeOrmModule.forFeature([ServiceStatusEntity])],
   controllers: [ServiceStatusController],
   providers: [StatusService],
-  exports: [],
+  exports: [StatusService],
 })
 export class ServiceStatusModule {}

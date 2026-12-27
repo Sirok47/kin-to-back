@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+﻿import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserEntity } from './Users/users.entity';
 import { ProfileEntity } from './Users/ProfileInfo/profiles.entity';
@@ -17,6 +17,7 @@ import { AdminsRepository } from './Admins/admin.repository';
 import { AdminsService } from './Admins/admin.service';
 import { ProfilesController } from './Users/ProfileInfo/profiles.controller';
 import { UserInfoService } from './Users/ProfileInfo/profiles.service';
+import { OrderEntity } from '../Order/entities/order.entity';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { UserInfoService } from './Users/ProfileInfo/profiles.service';
       AddressEntity,
       ConfirmationDataEntity,
       SessionEntity,
+      OrderEntity,
     ]),
     JWTModule,
     HashModule,

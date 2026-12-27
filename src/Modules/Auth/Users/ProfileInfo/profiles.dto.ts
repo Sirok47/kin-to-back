@@ -1,57 +1,141 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+﻿import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsEmail,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  ValidateNested,
+} from 'class-validator';
+
+export class AddressFieldsDto {
+  @ApiProperty({ example: 'Южно-Сахалинск' })
+  @IsString()
+  @Length(1, 100)
+  locality: string;
+
+  @ApiProperty({ example: 'Ленина' })
+  @IsString()
+  @Length(1, 200)
+  street: string;
+
+  @ApiProperty({ example: '1' })
+  @IsString()
+  @Length(1, 50)
+  house: string;
+
+  @ApiPropertyOptional({ example: '10' })
+  @IsOptional()
+  @IsString()
+  @Length(0, 50)
+  apartment: string = '';
+
+  @ApiPropertyOptional({ example: '2' })
+  @IsOptional()
+  @IsString()
+  @Length(0, 50)
+  entrance: string = '';
+
+  @ApiPropertyOptional({ example: '3' })
+  @IsOptional()
+  @IsString()
+  @Length(0, 50)
+  floor: string = '';
+}
+
+export class AddressInputDto extends AddressFieldsDto {
+  @ApiPropertyOptional({ description: 'Existing address id for update' })
+  @IsOptional()
+  @IsUUID('4')
+  id?: string;
+
+  @ApiProperty({ example: 'Дом' })
+  @IsString()
+  @Length(1, 100)
+  title: string;
+}
+
+export class AddressViewModel extends AddressFieldsDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiProperty()
+  updatedAt: string;
+}
 
 export class ProfileInputModel {
-  @ApiProperty({
-    example: false,
-    description: 'Сайт ВКЛ/ВЫКЛ',
-  })
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: 'Гавриил', description: 'Имя пользователя' })
   @IsOptional()
-  @IsBoolean()
+  @IsString()
+  @Length(1, 50)
   name?: string;
 
-  @ApiProperty({
-    example: 'example@gmail.com',
-    description: 'Новый адрес почты',
-  })
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: 'example@gmail.com', description: 'Email пользователя' })
   @IsOptional()
-  @IsString()
+  @IsEmail()
   email?: string;
 
-  @ApiProperty({
-    example: 'ул. Улица, д. 1',
-    description: 'Новый адрес для доставки',
-  })
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: 'ул. Ленина, д. 1', description: 'Legacy plain address field' })
   @IsOptional()
   @IsString()
+  @Length(0, 200)
   address?: string;
+
+  @ApiPropertyOptional({ type: [AddressInputDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AddressInputDto)
+  addresses?: AddressInputDto[];
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsUUID('4')
+  defaultAddressId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsUUID('4')
+  lastUsedAddressId?: string | null;
 }
 
 export class ProfileViewModel {
-  @ApiProperty({
-    example: 'Гавриил',
-    description: 'Имя пользователя',
-  })
-  name: string;
+  @ApiProperty({ type: String })
+  id: string;
 
-  @ApiProperty({
-    example: 'example@gmail.com',
-    description: 'Адрес почты пользователя',
-  })
-  email: string;
+  @ApiProperty({ example: 'Гавриил', nullable: true, type: String })
+  name: string | null;
 
-  @ApiProperty({
-    example: '+74232497777',
-    description: 'Телефонный номер пользователя',
-  })
-  phoneNumber: string;
+  @ApiProperty({ example: 'example@gmail.com', nullable: true, type: String })
+  email: string | null;
 
-  @ApiProperty({
-    example: 'ул. Улица, д. 1',
-    description: 'Адрес доставки пользователя',
-  })
-  address: string;
+  @ApiProperty({ example: '+74232497777', description: 'Phone number' })
+  phone: string;
+
+  @ApiProperty({ example: 'ул. Ленина, д. 1', nullable: true, type: String, description: 'Legacy plain address field' })
+  address: string | null;
+
+  @ApiProperty({ type: [AddressViewModel] })
+  addresses: AddressViewModel[];
+
+  @ApiProperty({ nullable: true, type: String })
+  defaultAddressId: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  lastUsedAddressId: string | null;
+}
+
+export class ProfileResponse {
+  @ApiProperty({ type: ProfileViewModel })
+  profile: ProfileViewModel;
+}
+
+export class DeleteAccountResponse {
+  @ApiProperty({ example: true })
+  deleted: boolean;
 }

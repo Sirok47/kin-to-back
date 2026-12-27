@@ -34,7 +34,7 @@ export class BannerEntity {
     return {
       id: this.id,
       name: this.name,
-      bannerLink: imageStorage.getLink(this.imageLink),
+      imageUrl: imageStorage.getLink(this.imageLink),
     };
   }
 }

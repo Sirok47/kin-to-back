@@ -8,7 +8,7 @@ import {
   Param,
   Patch,
   Post,
-  Query,
+  Put,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -16,11 +16,12 @@ import {
 import { MenuService } from './menu.service';
 import { DishEntity } from './dishes.entity';
 import {
-  activeStateInput,
+  AdminDishViewModel,
   AdminMenuViewModel,
   dishId,
   DishInputModel,
   MenuViewModel,
+  UpdateDishStatusInput,
 } from './menu.dto';
 import { DishesQueryRepo } from './dishes.queryRepo';
 import {
@@ -28,12 +29,14 @@ import {
   ApiBody,
   ApiConsumes,
   ApiParam,
-  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { AdminAuthGuard } from '../../Middlewares/Guards/admin.guard';
-import { uploadPhotoPipe } from '../../Middlewares/Pipes/uploadPhoto.pipe';
+import {
+  uploadPhotoPipe,
+  uploadPhotoPipeOptional,
+} from '../../Middlewares/Pipes/uploadPhoto.pipe';
 import { FileInterceptor } from '@nestjs/platform-express';
 
 @ApiTags('Menu')
@@ -76,8 +79,8 @@ export class MenuController {
   @ApiBody({ type: DishInputModel })
   @ApiResponse({
     status: 201,
-    description: 'Возвращает ID нового блюда',
-    type: String,
+    description: 'Created dish',
+    type: AdminDishViewModel,
   })
   @ApiResponse({
     status: 400,
@@ -92,24 +95,51 @@ export class MenuController {
     @Body() dish: DishInputModel,
     @UploadedFile(uploadPhotoPipe)
     image: Express.Multer.File,
-  ): Promise<{ id: string }> {
+  ): Promise<AdminDishViewModel> {
     const createdDish: DishEntity = await this.menuService.addDishToMenu(
       dish,
       image,
     );
-    return { id: createdDish.id };
+    return createdDish.mapToAdminViewModel();
   }
 
-  @ApiParam({ name: 'id', type: String, description: 'Id изменяемого блюда' })
-  @ApiQuery({
-    name: 'status',
-    required: true,
-    type: Boolean,
-    description: 'Новый статус для блюда по ID',
+  @ApiParam({ name: 'id', type: String, description: 'Dish id' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ type: DishInputModel })
+  @ApiResponse({
+    status: 200,
+    description: 'Updated dish',
+    type: AdminDishViewModel,
   })
   @ApiResponse({
-    status: 204,
-    description: 'Статус изменен',
+    status: 400,
+    description: 'Invalid input',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Dish does not exist',
+  })
+  @ApiBearerAuth()
+  @UseGuards(AdminAuthGuard)
+  @UseInterceptors(FileInterceptor('file'))
+  @Put(':id')
+  @HttpCode(HttpStatus.OK)
+  async updateDish(
+    @Param() { id }: dishId,
+    @Body() dish: DishInputModel,
+    @UploadedFile(uploadPhotoPipeOptional)
+    image?: Express.Multer.File,
+  ): Promise<AdminDishViewModel> {
+    const updated = await this.menuService.updateDish(id, dish, image);
+    return updated.mapToAdminViewModel();
+  }
+
+  @ApiParam({ name: 'id', type: String, description: 'Dish id' })
+  @ApiBody({ type: UpdateDishStatusInput })
+  @ApiResponse({
+    status: 200,
+    description: 'Updated dish',
+    type: AdminDishViewModel,
   })
   @ApiResponse({
     status: 400,
@@ -122,12 +152,13 @@ export class MenuController {
   @ApiBearerAuth()
   @UseGuards(AdminAuthGuard)
   @Patch(':id/status')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   async setStatus(
     @Param() { id }: dishId,
-    @Query() { status }: activeStateInput,
-  ): Promise<void> {
-    await this.menuService.changeActiveState(id, status);
+    @Body() { isActive }: UpdateDishStatusInput,
+  ): Promise<AdminDishViewModel> {
+    const dish = await this.menuService.changeActiveState(id, isActive);
+    return dish.mapToAdminViewModel();
   }
 
   @ApiParam({ name: 'id', type: String, description: 'Id удаляемого блюда' })

@@ -24,7 +24,14 @@ export class BannerService {
     name: string,
     banner: Express.Multer.File,
   ): Promise<BannerEntity> {
-    const fileName = `${banner.originalname}-${Date.now()}.png`;
+    const extByMime: Record<string, string> = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'image/gif': '.gif',
+    };
+    const ext = extByMime[banner.mimetype] ?? '.png';
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
 
     const link: string = await this.imageStorage.upload(
       fileName,

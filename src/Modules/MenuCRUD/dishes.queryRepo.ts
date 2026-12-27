@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+﻿import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DishEntity } from './dishes.entity';
 import { Repository } from 'typeorm';
@@ -11,22 +11,21 @@ import {
 @Injectable()
 export class DishesQueryRepo {
   constructor(
+    @Optional()
     @Inject(IMAGE_STORAGE)
-    private readonly imageStorage: ImageStorage,
+    private readonly imageStorage: ImageStorage | undefined,
     @InjectRepository(DishEntity) private readonly repo: Repository<DishEntity>,
   ) {}
 
-  async buildMenu(): Promise<MenuViewModel | AdminMenuViewModel> {
-    const menu: MenuViewModel = {
-      dishes: [],
-    };
-    let qb = this.repo.createQueryBuilder('d');
-
-    qb = qb.where('d."isActive" = true');
-
-    const result: DishEntity[] = await qb.getMany();
+  async buildMenu(): Promise<MenuViewModel> {
+    const menu: MenuViewModel = { dishes: [] };
+    const result: DishEntity[] = await this.repo.find({
+      where: { isActive: true },
+      relations: { choiceGroups: { options: true } },
+      order: { name: 'ASC' },
+    });
     for (const dish of result) {
-      dish.imagePath = this.imageStorage.getLink(dish.imagePath);
+      dish.imagePath = this.imageStorage ? this.imageStorage.getLink(dish.imagePath) : dish.imagePath;
       menu.dishes.push(dish.mapToViewModel());
     }
 
@@ -34,13 +33,13 @@ export class DishesQueryRepo {
   }
 
   async buildAdminMenu(): Promise<AdminMenuViewModel> {
-    const menu: AdminMenuViewModel = {
-      dishes: [],
-    };
-    const qb = this.repo.createQueryBuilder('d');
-    const result: DishEntity[] = await qb.getMany();
+    const menu: AdminMenuViewModel = { dishes: [] };
+    const result: DishEntity[] = await this.repo.find({
+      relations: { choiceGroups: { options: true } },
+      order: { name: 'ASC' },
+    });
     for (const dish of result) {
-      dish.imagePath = this.imageStorage.getLink(dish.imagePath);
+      dish.imagePath = this.imageStorage ? this.imageStorage.getLink(dish.imagePath) : dish.imagePath;
       menu.dishes.push(dish.mapToAdminViewModel());
     }
 

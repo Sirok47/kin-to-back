@@ -1,8 +1,9 @@
-import {
+﻿import {
   Column,
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
@@ -47,12 +48,31 @@ export class ProfileEntity {
   @Column()
   userId: string;
 
+  addresses?: AddressEntity[];
+
   mapToViewModel(): ProfileViewModel {
     return {
-      name: this.name ?? 'Не установлен',
-      email: this.email ?? 'Не установлен',
-      address: this.address ?? 'Не установлен',
-      phoneNumber: this.user.phoneNumber,
+      id: this.id,
+      name: this.name,
+      email: this.email,
+      address: this.address,
+      phone: this.user.phoneNumber,
+      addresses: (this.addresses ?? []).map((a) => ({
+        id: a.id,
+        title: a.title,
+        locality: a.locality,
+        street: a.street,
+        house: a.house,
+        apartment: a.apartment ?? '',
+        entrance: a.entrance ?? '',
+        floor: a.floor ?? '',
+        updatedAt:
+          a.updatedAt instanceof Date
+            ? a.updatedAt.toISOString()
+            : new Date(a.updatedAt).toISOString(),
+      })),
+      defaultAddressId: this.defaultAddressId ?? null,
+      lastUsedAddressId: this.lastUsedAddressId ?? null,
     };
   }
 }

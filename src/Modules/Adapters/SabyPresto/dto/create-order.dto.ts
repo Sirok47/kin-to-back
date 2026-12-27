@@ -147,7 +147,15 @@ export class CreatePrestoOrderDto {
 
   static assembleOrder(order: OrderEntity): CreatePrestoOrderDto {
     const phone = order.user?.phoneNumber ?? order.guestPhone ?? '';
-    const name = order.user?.userProfile?.name ?? '';
+    const name =
+      order.user?.userProfile?.name?.trim() || order.guestPhone || '';
+    const isPickup = !order.address;
+    const addressJSON = isPickup
+      ? undefined
+      : (order.accurateAddress ?? JSON.stringify(order.address));
+    const readyAt =
+      order.deliveryTimeLimit ??
+      new Date(Date.now() + (order.etaMinutes ?? 0) * 60 * 1000);
     return {
       product: 'delivery',
       pointId: 172,
@@ -161,27 +169,35 @@ export class CreatePrestoOrderDto {
         email: order.user?.userProfile?.email ?? undefined,
       },
       promocode: undefined,
-      datetime: formatToPrestoDate(order.deliveryTimeLimit ?? new Date()),
+      datetime: formatToPrestoDate(readyAt),
       delivery: {
-        isPickup: false,
-        addressJSON: order.accurateAddress ?? undefined,
+        isPickup,
+        addressJSON,
         persons: undefined,
         district: undefined,
-        changeAmount: order.changeAmount ?? undefined,
-        paymentType: 'card',
+        changeAmount:
+          order.paymentMethod === 'cash'
+            ? (order.changeAmount ?? undefined)
+            : undefined,
+        paymentType: order.paymentMethod === 'cash' ? 'cash' : 'card',
         shopURL: undefined,
       },
       nomenclatures: order.nomenclature.map(
         (item: OrderedDishEntity): PrestoNomenclatureDto => {
+          const giftKey =
+            item.kind === 'gift' ? (item.modifiers?.[0] ?? null) : null;
           return {
             externalId: item.dishId ?? item.id,
             id: undefined,
             nomNumber: (item.dish?.prestoId ?? 0).toString(),
             count: item.quantity,
-            name: item.dish?.name ?? '',
+            cost: item.unitPrice ?? 0,
+            name:
+              item.dish?.name ??
+              (giftKey ? giftKey : item.kind === 'addon' ? 'Addon' : 'Item'),
             modifiers: [],
             priceListId: 0,
-            hierarchicalId: undefined,
+            hierarchicalId: item.dish?.prestoId ?? undefined,
           };
         },
       ),

@@ -15,10 +15,20 @@ export class SupabaseStorage implements ImageStorage {
   }
 
   async upload(path: string, image: Buffer): Promise<string> {
+    const ext = path.split('.').pop()?.toLowerCase();
+    const contentType =
+      ext === 'jpg' || ext === 'jpeg'
+        ? 'image/jpeg'
+        : ext === 'webp'
+          ? 'image/webp'
+          : ext === 'gif'
+            ? 'image/gif'
+            : 'image/png';
+
     const { error } = await this.supabase.storage
       .from(config.SUPABASE_BUCKET)
       .upload(path, image, {
-        contentType: 'image/png',
+        contentType,
       });
 
     if (error) {

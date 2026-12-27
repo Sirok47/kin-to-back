@@ -81,7 +81,10 @@ export class AuthService {
       throw new UnauthorizedException('Incorrect confirmation code');
     }
     if (!confirmationData.hasAttemptsLeft(config.SMS_CODE_MAX_ATTEMPTS)) {
-      throw new HttpException('Too many attempts', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        'Too many attempts',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
 
     const isCodeValid = await this.crypto.compareHash(
@@ -132,10 +135,15 @@ export class AuthService {
     }
 
     if (login === config.ADMIN_LOGIN && config.ADMIN_PASSWORD_HASH) {
-      if (!(await this.crypto.compareHash(password, config.ADMIN_PASSWORD_HASH))) {
+      if (
+        !(await this.crypto.compareHash(password, config.ADMIN_PASSWORD_HASH))
+      ) {
         throw new UnauthorizedException('Incorrect password');
       }
-      return this.jwt.signAccessToken(config.ADMIN_LOGIN, true /* diff lifespan */);
+      return this.jwt.signAccessToken(
+        config.ADMIN_LOGIN,
+        true /* diff lifespan */,
+      );
     }
 
     throw new NotFoundException('Login not found');

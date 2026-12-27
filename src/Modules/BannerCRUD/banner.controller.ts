@@ -21,10 +21,10 @@ import {
 } from '@nestjs/common';
 import { AdminAuthGuard } from '../../Middlewares/Guards/admin.guard';
 import {
-  BannerId,
   bannerId,
   BannerInputModel,
   BannerResponse,
+  BannerViewModel,
 } from './banner.dto';
 import { BannerService } from './banner.service';
 import { BannerEntity } from './banner.entity';
@@ -61,8 +61,8 @@ export class BannerController {
   @ApiBody({ type: BannerInputModel })
   @ApiResponse({
     status: 201,
-    description: 'Возвращает ID нового баннера',
-    type: BannerId,
+    description: 'Created banner',
+    type: BannerViewModel,
   })
   @ApiResponse({
     status: 400,
@@ -77,12 +77,12 @@ export class BannerController {
     @Body() { name }: BannerInputModel,
     @UploadedFile(uploadPhotoPipe)
     banner: Express.Multer.File,
-  ): Promise<BannerId> {
+  ): Promise<BannerViewModel> {
     const createdBanner: BannerEntity = await this.bannerService.addBanner(
       name,
       banner,
     );
-    return { id: createdBanner.id };
+    return createdBanner.mapToViewModel(this.imageStorage);
   }
 
   @ApiResponse({

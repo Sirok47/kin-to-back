@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
+﻿import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { StatusService } from './status.service';
 import { ServiceStatusDTO, ServiceStatusViewModel } from './status.dto';
@@ -11,7 +11,7 @@ export class ServiceStatusController {
 
   @ApiResponse({
     status: 200,
-    description: 'Возвращает объект общих установок сервиса.',
+    description: 'Current service status',
     type: ServiceStatusViewModel,
   })
   @Get()
@@ -21,17 +21,18 @@ export class ServiceStatusController {
 
   @ApiBody({ type: ServiceStatusDTO })
   @ApiResponse({
-    status: 204,
-    description: 'Acknowledged',
+    status: 200,
+    description: 'Updated status',
+    type: ServiceStatusViewModel,
   })
-  @ApiResponse({
-    status: 400,
-    description: 'Invalid input',
-  })
+  @ApiResponse({ status: 400, description: 'Invalid input' })
   @ApiBearerAuth()
   @UseGuards(AdminAuthGuard)
   @Put()
-  async setStatus(@Body() upd: ServiceStatusDTO) {
-    await this.service.updateStatus(upd);
+  async setStatus(
+    @Body() upd: ServiceStatusDTO,
+  ): Promise<ServiceStatusViewModel> {
+    const status = await this.service.updateStatus(upd);
+    return status.mapToViewModel();
   }
 }

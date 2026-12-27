@@ -1,4 +1,4 @@
-import {
+﻿import {
   Column,
   CreateDateColumn,
   Entity,
@@ -10,9 +10,12 @@ import { OrderedDishEntity } from './order.dish.entity';
 import { OrderStatusHistoryEntity } from './order-status-history.entity';
 import { UserEntity } from '../../Auth/Users/users.entity';
 import {
+  AdminOrderViewModel,
   DishListInputModel,
+  OrderHistoryViewModel,
   OrderInputModel,
   OrderViewModel,
+  PromotionSource,
 } from './order.dto';
 
 export type OrderStatus =
@@ -171,11 +174,7 @@ export class OrderEntity {
     return {
       id: this.id,
       address: this.address
-        ? [
-            this.address.locality,
-            this.address.street,
-            this.address.house,
-          ]
+        ? [this.address.locality, this.address.street, this.address.house]
             .filter(Boolean)
             .join(', ')
         : '',
@@ -186,6 +185,88 @@ export class OrderEntity {
       dishes: this.nomenclature.map((position: OrderedDishEntity) =>
         position.mapToViewModel(),
       ),
+    };
+  }
+
+  getCustomerName(): string {
+    if (!this.user && !this.guestPhone) return 'Клиент удалён';
+    return this.user?.userProfile?.name?.trim() || this.guestPhone || '';
+  }
+
+  getCustomerPhone(): string | null {
+    return this.user?.phoneNumber ?? this.guestPhone ?? null;
+  }
+
+  mapToAdminOrderViewModel(): AdminOrderViewModel {
+    const toIso = (value: Date | string | null | undefined): string =>
+      value instanceof Date
+        ? value.toISOString()
+        : new Date(value ?? Date.now()).toISOString();
+
+    const statusHistory = [...(this.statusHistory ?? [])]
+      .sort(
+        (a, b) =>
+          new Date(a.changedAt).getTime() - new Date(b.changedAt).getTime(),
+      )
+      .map((entry) => ({
+        status: entry.status,
+        reason: entry.reason ?? null,
+        changedAt: toIso(entry.changedAt),
+      }));
+
+    return {
+      id: this.id,
+      number: this.number ?? null,
+      businessDate: this.getBusinessDate(),
+      customerName: this.getCustomerName(),
+      customerPhone: this.getCustomerPhone(),
+      deliveryType: this.address ? 'delivery' : 'pickup',
+      address: this.address,
+      payment: this.paymentMethod,
+      comment: this.comment ?? '',
+      discountAmount: this.discountAmount ?? 0,
+      appliedPromotion:
+        (this.appliedPromotion as PromotionSource | null) ?? null,
+      gift: this.giftKey ?? null,
+      total: this.total ?? 0,
+      status: this.status,
+      rejectionReason: this.rejectionReason ?? null,
+      statusHistory,
+      sentToPresto: this.prestoSentAt != null,
+      createdAt: toIso(this.createdAt),
+      etaMinutes: this.etaMinutes ?? 0,
+      items: (this.nomenclature ?? []).map((item) =>
+        item.mapToAdminOrderItemViewModel(),
+      ),
+    };
+  }
+
+  mapToHistoryViewModel(): OrderHistoryViewModel {
+    const items = this.nomenclature ?? [];
+    const itemsTotal =
+      this.total > 0 || this.deliveryPrice > 0 || this.discountAmount > 0
+        ? Math.max(0, this.total + this.discountAmount - this.deliveryPrice)
+        : items.reduce(
+            (sum, item) =>
+              sum + (item.total || item.unitPrice * item.quantity || 0),
+            0,
+          );
+
+    return {
+      id: this.id,
+      number: this.number ?? null,
+      businessDate: this.getBusinessDate(),
+      createdAt:
+        this.createdAt instanceof Date
+          ? this.createdAt.toISOString()
+          : new Date(this.createdAt).toISOString(),
+      deliveryType: this.address ? 'delivery' : 'pickup',
+      itemsTotal,
+      discountAmount: this.discountAmount ?? 0,
+      deliveryPrice: this.deliveryPrice ?? 0,
+      totalPrice: this.total ?? 0,
+      status: this.status,
+      items: items.map((item) => item.mapToHistoryItemViewModel()),
     };
   }
 }
